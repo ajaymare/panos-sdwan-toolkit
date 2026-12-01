@@ -8,7 +8,7 @@ Tunnel calculation logic:
 - Public ISP links: 1-to-many tunnels (each branch public link -> ALL hub public links on ALL hubs)
 """
 
-from .models import PA_MODELS, VM_MODELS, LICENSE_RECOMMENDATIONS, SECURITY_FEATURES
+from .models import PA_MODELS, VM_MODELS, LICENSE_RECOMMENDATIONS, SECURITY_FEATURES, CLOUD_VM_PERFORMANCE
 
 
 def _format_number(n):
@@ -111,12 +111,36 @@ def calculate_tunnels(num_hubs, hub_public_isps, hub_private_isps,
     }
 
 
+def _find_shortfalls(specs, required_throughput, concurrent_sessions, num_tunnels,
+                     throughput_key, tp_label):
+    """List the requirements a model cannot meet (empty when it meets all)."""
+    shortfalls = []
+    if specs[throughput_key] < required_throughput:
+        shortfalls.append(
+            f'{tp_label} throughput {_format_number(specs[throughput_key])} Mbps '
+            f'< required {_format_number(required_throughput)} Mbps')
+    if specs['max_sessions'] < concurrent_sessions:
+        shortfalls.append(
+            f'sessions {_format_number(specs["max_sessions"])} '
+            f'< required {_format_number(concurrent_sessions)}')
+    if num_tunnels > 0 and specs['max_sdwan_tunnels'] < num_tunnels:
+        shortfalls.append(
+            f'SD-WAN IPSec tunnels {specs["max_sdwan_tunnels"]:,} '
+            f'< required {num_tunnels:,}')
+    return shortfalls
+
+
 def _find_best_model(required_throughput, concurrent_sessions, num_tunnels,
                      role, security_features, platform='hardware', headroom_pct=30):
-    """Find the smallest PA model that meets all requirements with headroom.
+    """Find the best-fit PA model based on throughput, sessions, and tunnels.
 
-    A minimum headroom (default 30%) is applied to all requirements to ensure
-    the recommended model has sufficient capacity for growth and burst traffic.
+    Two-tier candidate selection:
+    1. Models meeting all requirements WITH headroom (ideal)
+    2. Models meeting all raw requirements but not full headroom (close fit)
+
+    Picks the smallest model from tier 1 if available, otherwise the closest
+    fit from tier 2. This avoids jumping to a massively oversized model when
+    a closer-fit device covers the raw requirement with reasonable headroom.
 
     Returns (model_name, specs, rationale, alternative).
     """
@@ -138,11 +162,8 @@ def _find_best_model(required_throughput, concurrent_sessions, num_tunnels,
         f'(using {tp_label} throughput)'
     )
     rationale.append(f'Required concurrent sessions: {_format_number(concurrent_sessions)}')
-    rationale.append(f'Required IPSec tunnels: {_format_number(num_tunnels)}')
-    rationale.append(f'Minimum headroom: {headroom_pct}% '
-                     f'(sizing for {_format_number(sized_throughput)} Mbps / '
-                     f'{_format_number(sized_sessions)} sessions / '
-                     f'{_format_number(sized_tunnels)} tunnels)')
+    rationale.append(f'Required SD-WAN IPSec tunnels: {_format_number(num_tunnels)}')
+    rationale.append(f'Target headroom: {headroom_pct}%')
 
     # Security features summary
     enabled = [SECURITY_FEATURES[k]['label'] for k in SECURITY_FEATURES
@@ -155,42 +176,127 @@ def _find_best_model(required_throughput, concurrent_sessions, num_tunnels,
     rationale.append(f'Platform: {platform.title()}')
     rationale.append(f'Site role: {role.title()}')
 
-    candidates = []
-    for model_name, specs in models.items():
-        if specs[throughput_key] < sized_throughput:
-            continue
-        if specs['max_sessions'] < sized_sessions:
-            continue
-        if specs['max_ipsec_tunnels'] < sized_tunnels:
-            continue
-        candidates.append((model_name, specs))
+    # Tier 1: meets all requirements WITH full headroom
+    full_headroom = []
+    # Tier 2: meets raw requirements but not full headroom on every dimension
+    close_fit = []
 
-    if not candidates:
-        largest = list(models.items())[-1]
+    for model_name, specs in models.items():
+        tp = specs[throughput_key]
+        sess = specs['max_sessions']
+        tun = specs['max_sdwan_tunnels']
+
+        # Must meet raw requirements (no headroom) — hard floor
+        if tp < required_throughput or sess < concurrent_sessions:
+            continue
+        if num_tunnels > 0 and tun < num_tunnels:
+            continue
+
+        # Check if full headroom is met on all dimensions
+        if (tp >= sized_throughput and sess >= sized_sessions and
+                (num_tunnels == 0 or tun >= sized_tunnels)):
+            full_headroom.append((model_name, specs))
+        else:
+            close_fit.append((model_name, specs))
+
+    # Pick from best available tier — but prefer a close_fit model when the
+    # full_headroom model is massively oversized.
+    # Example: 10K tunnels required -> PA-5430 (12K) is a better fit than
+    # PA-5440 (24K) even though PA-5430 only has 20% headroom on tunnels.
+    if full_headroom and close_fit:
+        fh_name, fh_specs = full_headroom[0]
+        # Find the best close-fit: largest model that doesn't exceed the
+        # full-headroom model's capacity (i.e. one tier below it)
+        best_cf = None
+        for cf_name, cf_specs in reversed(close_fit):
+            # Only consider close-fit models smaller than the full-headroom pick
+            if cf_specs[throughput_key] <= fh_specs[throughput_key]:
+                best_cf = (cf_name, cf_specs)
+                break
+        if best_cf:
+            cf_name, cf_specs = best_cf
+            fh_tun = fh_specs['max_sdwan_tunnels']
+            cf_tun = cf_specs['max_sdwan_tunnels']
+            # If full-headroom model has >1.5x the tunnels of the close-fit
+            # model, the close-fit is a much better recommendation
+            oversized = (num_tunnels > 0 and fh_tun > cf_tun * 1.5)
+            if not oversized:
+                fh_tp = fh_specs[throughput_key]
+                cf_tp = cf_specs[throughput_key]
+                oversized = (fh_tp > cf_tp * 2)
+            if oversized:
+                candidates = [best_cf]
+                headroom_met = False
+            else:
+                candidates = full_headroom
+                headroom_met = True
+        else:
+            candidates = full_headroom
+            headroom_met = True
+    elif full_headroom:
+        candidates = full_headroom
+        headroom_met = True
+    elif close_fit:
+        candidates = close_fit
+        headroom_met = False
+    else:
+        # Closest model = best worst-case coverage across the requirements
+        # (not simply the largest -- e.g. PA-5580 has more SD-WAN tunnels than PA-7500)
+        def _coverage(item):
+            sp = item[1]
+            ratios = [sp[throughput_key] / required_throughput if required_throughput else 1,
+                      sp['max_sessions'] / concurrent_sessions if concurrent_sessions else 1]
+            if num_tunnels > 0:
+                ratios.append(sp['max_sdwan_tunnels'] / num_tunnels)
+            return min(ratios)
+        largest = max(models.items(), key=lambda it: (_coverage(it), it[1][throughput_key]))
+        shortfalls = _find_shortfalls(
+            largest[1], required_throughput, concurrent_sessions,
+            num_tunnels, throughput_key, tp_label)
         rationale.append(
-            f'No model fully meets all requirements. '
-            f'Recommending the largest available: {largest[0]}'
+            f'No available model meets the requirements. Closest available model '
+            f'({largest[0]}) falls short: {"; ".join(shortfalls)}'
         )
         return largest[0], largest[1], rationale, None
 
-    # Prefer models matching the role
+    # Prefer models matching the role, but don't massively oversize
     role_preferred = []
     for model_name, specs in candidates:
         rec_role = specs['recommended_role']
         if rec_role == 'both' or rec_role == role:
             role_preferred.append((model_name, specs))
 
+    smallest = candidates[0]
+    smallest_tp = smallest[1][throughput_key]
+
     if role_preferred:
-        pick = role_preferred[0]
-        rationale.append(
-            f'Selected {pick[0]} -- smallest model meeting all requirements '
-            f'and recommended for {role} deployments'
-        )
+        rp = role_preferred[0]
+        rp_tp = rp[1][throughput_key]
+        # If role-preferred model is >2x the smallest candidate's throughput,
+        # the smallest candidate is a better fit — avoid massive oversizing
+        if rp_tp > smallest_tp * 2 and rp[0] != smallest[0]:
+            pick = smallest
+            rationale.append(
+                f'Selected {pick[0]} -- closest fit meeting requirements '
+                f'(role-preferred {rp[0]} at {_format_number(rp_tp)} Mbps would be '
+                f'{rp_tp / sized_throughput:.1f}x oversized)'
+            )
+        else:
+            pick = rp
+            rationale.append(
+                f'Selected {pick[0]} -- best fit for {role} deployments'
+            )
     else:
-        pick = candidates[0]
+        pick = smallest
         rationale.append(
-            f'Selected {pick[0]} -- smallest model meeting all requirements '
+            f'Selected {pick[0]} -- closest fit meeting requirements '
             f'(no {role}-specific model available at this tier)'
+        )
+
+    if not headroom_met:
+        rationale.append(
+            f'Note: {headroom_pct}% headroom target not fully met on all dimensions — '
+            f'this is the closest-fit model without jumping to a significantly larger device'
         )
 
     # Find alternative (next model up)
@@ -205,7 +311,7 @@ def _find_best_model(required_throughput, concurrent_sessions, num_tunnels,
     specs = pick[1]
     tp_headroom = ((specs[throughput_key] - required_throughput) / required_throughput * 100)
     sess_headroom = ((specs['max_sessions'] - concurrent_sessions) / concurrent_sessions * 100)
-    tun_headroom = ((specs['max_ipsec_tunnels'] - num_tunnels) / num_tunnels * 100) if num_tunnels > 0 else 100
+    tun_headroom = ((specs['max_sdwan_tunnels'] - num_tunnels) / num_tunnels * 100) if num_tunnels > 0 else 100
     rationale.append(
         f'Headroom -- Throughput: {tp_headroom:.0f}%, '
         f'Sessions: {sess_headroom:.0f}%, '
@@ -216,8 +322,8 @@ def _find_best_model(required_throughput, concurrent_sessions, num_tunnels,
 
 
 # Series in preference order for each role
-_BRANCH_SERIES = ['PA-400', 'PA-500', 'PA-800', 'PA-1400']
-_HUB_SERIES = ['PA-1400', 'PA-3400', 'PA-5400', 'PA-7000']
+_BRANCH_SERIES = ['PA-400', 'PA-500', 'PA-1400']
+_HUB_SERIES = ['PA-400', 'PA-500', 'PA-1400', 'PA-3400', 'PA-5400', 'PA-5500', 'PA-7500']
 
 # Maximum number of alternative options to show per role
 _MAX_OPTIONS = 2
@@ -227,6 +333,10 @@ def _find_series_options(required_throughput, concurrent_sessions, num_tunnels,
                          security_features, series_list, headroom_pct=30,
                          max_options=_MAX_OPTIONS):
     """Find the best model from each hardware series that meets requirements.
+
+    Uses two-tier selection per series:
+    1. Smallest model meeting all requirements WITH headroom
+    2. Smallest model meeting raw requirements (close fit)
 
     Returns up to max_options dicts, one per qualifying series:
         [{'model': str, 'specs': dict, 'rationale': list, 'alternative': dict|None, 'series': str}, ...]
@@ -246,14 +356,41 @@ def _find_series_options(required_throughput, concurrent_sessions, num_tunnels,
         if not series_models:
             continue
 
-        # Find smallest model in this series that meets all requirements
-        best = None
+        # Two-tier: collect full headroom and close fit candidates
+        full_hr = []
+        close_cf = []
         for model_name, specs in series_models:
-            if (specs[throughput_key] >= sized_throughput and
-                    specs['max_sessions'] >= sized_sessions and
-                    specs['max_ipsec_tunnels'] >= sized_tunnels):
-                best = (model_name, specs)
-                break  # models are ordered smallest-first
+            tp = specs[throughput_key]
+            sess = specs['max_sessions']
+            tun = specs['max_sdwan_tunnels']
+            if tp < required_throughput or sess < concurrent_sessions:
+                continue
+            if num_tunnels > 0 and tun < num_tunnels:
+                continue
+            if (tp >= sized_throughput and sess >= sized_sessions and
+                    (num_tunnels == 0 or tun >= sized_tunnels)):
+                full_hr.append((model_name, specs))
+            else:
+                close_cf.append((model_name, specs))
+
+        # Pick best: prefer close-fit when full-headroom would be oversized
+        best = None
+        headroom_met = True
+        if full_hr and close_cf:
+            fh = full_hr[0][1]
+            cf = close_cf[-1][1]  # largest close-fit in series
+            fh_tun = fh['max_sdwan_tunnels']
+            cf_tun = cf['max_sdwan_tunnels']
+            if (num_tunnels > 0 and fh_tun > cf_tun * 1.5) or (fh[throughput_key] > cf[throughput_key] * 2):
+                best = close_cf[-1]
+                headroom_met = False
+            else:
+                best = full_hr[0]
+        elif full_hr:
+            best = full_hr[0]
+        elif close_cf:
+            best = close_cf[-1]  # largest close-fit
+            headroom_met = False
 
         if not best:
             continue
@@ -263,15 +400,21 @@ def _find_series_options(required_throughput, concurrent_sessions, num_tunnels,
         rationale = [
             f'Required throughput: {_format_number(required_throughput)} Mbps (using {tp_label} throughput)',
             f'Required concurrent sessions: {_format_number(concurrent_sessions)}',
-            f'Required IPSec tunnels: {_format_number(num_tunnels)}',
-            f'Minimum headroom: {headroom_pct}%',
+            f'Required SD-WAN IPSec tunnels: {_format_number(num_tunnels)}',
+            f'Target headroom: {headroom_pct}%',
             f'Series: {series}',
-            f'Selected {model_name} -- smallest {series} model meeting all requirements',
+            f'Selected {model_name} -- best-fit {series} model for requirements',
         ]
+
+        if not headroom_met:
+            rationale.append(
+                f'Note: {headroom_pct}% headroom target not fully met — '
+                f'closest fit without jumping to a significantly larger device'
+            )
 
         tp_headroom = ((specs[throughput_key] - required_throughput) / required_throughput * 100)
         sess_headroom = ((specs['max_sessions'] - concurrent_sessions) / concurrent_sessions * 100)
-        tun_headroom = ((specs['max_ipsec_tunnels'] - num_tunnels) / num_tunnels * 100) if num_tunnels > 0 else 100
+        tun_headroom = ((specs['max_sdwan_tunnels'] - num_tunnels) / num_tunnels * 100) if num_tunnels > 0 else 100
         rationale.append(
             f'Headroom -- Throughput: {tp_headroom:.0f}%, '
             f'Sessions: {sess_headroom:.0f}%, Tunnels: {tun_headroom:.0f}%'
@@ -296,6 +439,23 @@ def _find_series_options(required_throughput, concurrent_sessions, num_tunnels,
             break
 
     return options
+
+
+def _unsupported_warnings(hub_model, hub_shortfalls, branch_model, branch_shortfalls,
+                          hub_vm_result):
+    """Human-readable warnings for roles where no available device fits."""
+    warnings = []
+    for label, model, shortfalls in (
+            ('Hub', hub_model, hub_shortfalls),
+            ('Branch', branch_model, branch_shortfalls),
+            ('Hub (VM-Series)', hub_vm_result['model'] if hub_vm_result else None,
+             hub_vm_result['shortfalls'] if hub_vm_result else [])):
+        if shortfalls:
+            warnings.append(
+                f'{label}: no available device supports these requirements. '
+                f'Closest available ({model}) falls short -- {"; ".join(shortfalls)}.'
+            )
+    return warnings
 
 
 def calculate_sizing(inputs):
@@ -416,6 +576,20 @@ def calculate_sizing(inputs):
         platform='hardware',
     )
 
+    # --- Flag roles that no single device can support ---
+    tp_key = _get_throughput_key(security_features)
+    tp_lbl = _throughput_label(security_features)
+    hub_shortfalls = _find_shortfalls(hub_specs, hub_bandwidth, hub_sessions,
+                                      hub_tunnels, tp_key, tp_lbl)
+    branch_shortfalls = _find_shortfalls(branch_specs, branch_bandwidth, branch_sessions,
+                                         branch_tunnels, tp_key, tp_lbl)
+    vm_shortfalls = []
+    if hub_vm_result:
+        vm_shortfalls = _find_shortfalls(hub_vm_result['specs'], hub_bandwidth, hub_sessions,
+                                         hub_tunnels, tp_key, tp_lbl)
+        hub_vm_result['shortfalls'] = vm_shortfalls
+        hub_vm_result['supported'] = not vm_shortfalls
+
     # --- Hub options from multiple series ---
     hub_options = _find_series_options(
         required_throughput=hub_bandwidth,
@@ -505,6 +679,8 @@ def calculate_sizing(inputs):
             'specs': hub_specs,
             'rationale': hub_rationale,
             'alternative': hub_alt,
+            'supported': not hub_shortfalls,
+            'shortfalls': hub_shortfalls,
             'device_count': hub_devices,
             'platform': 'hardware',
             'inputs': {
@@ -523,6 +699,8 @@ def calculate_sizing(inputs):
             'specs': branch_specs,
             'rationale': branch_rationale,
             'alternative': branch_alt,
+            'supported': not branch_shortfalls,
+            'shortfalls': branch_shortfalls,
             'device_count': branch_devices,
             'platform': 'hardware',
             'inputs': {
@@ -537,6 +715,8 @@ def calculate_sizing(inputs):
             },
         },
         'tunnel_calc': tunnel_calc,
+        'warnings': _unsupported_warnings(hub_model, hub_shortfalls, branch_model,
+                                          branch_shortfalls, hub_vm_result),
         'licensing': licenses,
         'security_features': security_features,
         'vm_series': vm_series,
@@ -561,6 +741,17 @@ def calculate_sizing(inputs):
 
     if hub_vm_result:
         hub_vm_result['device_count'] = hub_devices
+        # Enrich with cloud-specific performance data
+        vm_model_name = hub_vm_result['model']
+        cloud_perf = {}
+        for provider, pdata in CLOUD_VM_PERFORMANCE.items():
+            if vm_model_name in pdata['models']:
+                cloud_perf[provider] = {
+                    'label': pdata['label'],
+                    'note': pdata['note'],
+                    **pdata['models'][vm_model_name],
+                }
+        hub_vm_result['cloud_performance'] = cloud_perf
         result['hub_virtual'] = hub_vm_result
 
     # Enrich hub options with shared fields

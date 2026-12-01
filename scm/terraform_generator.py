@@ -29,6 +29,18 @@ def _sanitize_tf_name(name: str) -> str:
     return s or 'unnamed'
 
 
+# Global per-generation name tracker — reset before each generation run.
+_seen_tf_names: dict[str, int] = {}
+
+
+def _unique_tf_name(name: str) -> str:
+    """Return a unique Terraform resource name, appending _2, _3, ... on collision."""
+    base = _sanitize_tf_name(name)
+    count = _seen_tf_names.get(base, 0) + 1
+    _seen_tf_names[base] = count
+    return base if count == 1 else f'{base}_{count}'
+
+
 def _hcl_value(value: Any, indent: int = 2) -> str:
     """Render a Python value as HCL."""
     pad = '  ' * indent
@@ -68,27 +80,21 @@ def _hcl_value(value: Any, indent: int = 2) -> str:
 
 def _hcl_block(block_type: str, labels: list[str], attrs: dict[str, Any],
                nested_blocks: dict[str, dict | list] | None = None) -> str:
-    """Render a complete HCL block."""
+    """Render a complete HCL block.
+
+    All nested structures use argument (``=``) syntax, which is what the
+    ``paloaltonetworks/scm`` Terraform provider expects.  The legacy
+    ``nested_blocks`` parameter is merged into ``attrs`` for backwards
+    compatibility.
+    """
+    if nested_blocks:
+        attrs = {**attrs, **nested_blocks}
+
     label_str = ' '.join(f'"{l}"' for l in labels)
     lines = [f'{block_type} {label_str} {{']
 
     for key, val in attrs.items():
         lines.append(f'  {key} = {_hcl_value(val, 1)}')
-
-    if nested_blocks:
-        for bname, bval in nested_blocks.items():
-            if isinstance(bval, dict):
-                lines.append('')
-                lines.append(f'  {bname} {{')
-                for k, v in bval.items():
-                    if isinstance(v, dict):
-                        lines.append(f'    {k} {{')
-                        for kk, vv in v.items():
-                            lines.append(f'      {kk} = {_hcl_value(vv, 3)}')
-                        lines.append('    }')
-                    else:
-                        lines.append(f'    {k} = {_hcl_value(v, 2)}')
-                lines.append('  }')
 
     lines.append('}')
     return '\n'.join(lines)
@@ -159,30 +165,60 @@ _DISPLAY_NAMES = {
 # ---------------------------------------------------------------------------
 
 def _convert_path_quality(payload: dict, folder: str) -> str:
-    """Convert path quality payload to scm_sdwan_path_quality_profile HCL."""
+    """Convert path quality payload to scm_sdwan_path_quality_profile HCL.
+
+    Schema requires: metric (Required) with jitter (Required) and latency (Required).
+    Each sub-object needs sensitivity (String, Required) + threshold (Number, Required).
+    pkt_loss is Optional but follows same structure.
+    """
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
-    metric = payload.get('metric', {})
-    nested = {}
-    if metric:
-        metric_block = {}
-        for key in ('latency', 'jitter', 'pkt_loss'):
-            if key in metric:
-                metric_block[key] = metric[key]
-        if metric_block:
-            nested['metric'] = metric_block
-
-    return _hcl_block('resource', ['scm_sdwan_path_quality_profile', tf_name], {
+    attrs: dict[str, Any] = {
         'name': name,
         'folder': folder,
-    }, nested)
+    }
+
+    metric = payload.get('metric', {})
+    metric_block: dict[str, Any] = {}
+
+    # jitter — Required under metric
+    jitter_src = metric.get('jitter', {})
+    if isinstance(jitter_src, dict):
+        metric_block['jitter'] = {
+            'sensitivity': jitter_src.get('sensitivity', 'medium'),
+            'threshold': jitter_src.get('threshold', 100),
+        }
+    else:
+        metric_block['jitter'] = {'sensitivity': 'medium', 'threshold': 100}
+
+    # latency — Required under metric
+    latency_src = metric.get('latency', {})
+    if isinstance(latency_src, dict):
+        metric_block['latency'] = {
+            'sensitivity': latency_src.get('sensitivity', 'medium'),
+            'threshold': latency_src.get('threshold', 250),
+        }
+    else:
+        metric_block['latency'] = {'sensitivity': 'medium', 'threshold': 250}
+
+    # pkt_loss — Optional but include if present
+    pkt_loss_src = metric.get('pkt_loss', {})
+    if isinstance(pkt_loss_src, dict) and pkt_loss_src:
+        metric_block['pkt_loss'] = {
+            'sensitivity': pkt_loss_src.get('sensitivity', 'medium'),
+            'threshold': pkt_loss_src.get('threshold', 5),
+        }
+
+    attrs['metric'] = metric_block
+
+    return _hcl_block('resource', ['scm_sdwan_path_quality_profile', tf_name], attrs)
 
 
 def _convert_traffic_distribution(payload: dict, folder: str) -> str:
     """Convert traffic distribution payload to scm_sdwan_traffic_distribution_profile HCL."""
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
     attrs: dict[str, Any] = {
         'name': name,
@@ -191,10 +227,9 @@ def _convert_traffic_distribution(payload: dict, folder: str) -> str:
     if payload.get('traffic_distribution'):
         attrs['traffic_distribution'] = payload['traffic_distribution']
 
-    # Link tags as nested blocks
+    # Link tags as list-of-objects (argument syntax)
     link_tags = payload.get('link_tags', [])
     weights_str = payload.get('weights', '')
-    nested = {}
     if link_tags:
         tag_list = []
         weights = [w.strip() for w in weights_str.split(',')] if weights_str else []
@@ -206,71 +241,69 @@ def _convert_traffic_distribution(payload: dict, folder: str) -> str:
                 except ValueError:
                     pass
             tag_list.append(tag_entry)
-        # Render link_tags as repeated blocks
-        lines = []
-        for t in tag_list:
-            block = ['  link_tags {']
-            block.append(f'    name = "{t["name"]}"')
-            if 'weight' in t:
-                block.append(f'    weight = {t["weight"]}')
-            block.append('  }')
-            lines.append('\n'.join(block))
-        # Return custom rendering
-        attr_lines = [f'resource "scm_sdwan_traffic_distribution_profile" "{tf_name}" {{']
-        for k, v in attrs.items():
-            attr_lines.append(f'  {k} = {_hcl_value(v, 1)}')
-        attr_lines.append('')
-        attr_lines.extend(lines)
-        attr_lines.append('}')
-        return '\n'.join(attr_lines)
+        attrs['link_tags'] = tag_list
 
     return _hcl_block('resource', ['scm_sdwan_traffic_distribution_profile', tf_name], attrs)
 
 
 def _convert_sdwan_rule(payload: dict, folder: str) -> str:
-    """Convert SD-WAN policy payload to scm_sdwan_rule HCL."""
-    name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    """Convert SD-WAN policy payload to scm_sdwan_rule HCL.
 
+    Schema Required fields: action (with Required traffic_distribution_profile),
+    application, destination, from, name, path_quality_profile, position,
+    service, source, source_user, to.
+    """
+    name = payload.get('name', 'unnamed')
+    tf_name = _unique_tf_name(name)
+
+    # All Required fields with sensible defaults
     attrs: dict[str, Any] = {
         'name': name,
         'folder': folder,
-        'position': 'pre',
+        'position': payload.get('position', 'pre'),
+        'from': payload.get('from', ['any']),
+        'to': payload.get('to', ['any']),
+        'source': payload.get('source', ['any']),
+        'destination': payload.get('destination', ['any']),
+        'source_user': payload.get('source_user', ['any']),
+        'application': payload.get('application', ['any']),
+        'service': payload.get('service', ['any']),
     }
 
-    if payload.get('from'):
-        attrs['from'] = payload['from']
-    if payload.get('to'):
-        attrs['to'] = payload['to']
-    if payload.get('application'):
-        attrs['application'] = payload['application']
-    if payload.get('service'):
-        attrs['service'] = payload['service']
+    # path_quality_profile — Required at top level
+    attrs['path_quality_profile'] = payload.get('path_quality_profile', 'Best-Effort')
 
-    # source/destination/source_user defaults
-    attrs['source'] = ['any']
-    attrs['destination'] = ['any']
-    attrs['source_user'] = ['any']
+    # action — Required, with Required traffic_distribution_profile inside
+    td = payload.get('traffic_distribution_profile', '')
+    if not td:
+        # Try extracting from action dict if mapper provided it nested
+        action_src = payload.get('action', {})
+        if isinstance(action_src, dict):
+            td = action_src.get('traffic_distribution_profile', 'Best-Effort')
+        else:
+            td = 'Best-Effort'
+    attrs['action'] = {'traffic_distribution_profile': td}
 
-    if payload.get('path_quality_profile'):
-        attrs['path_quality_profile'] = payload['path_quality_profile']
+    # Optional fields
     if payload.get('saas_quality_profile'):
         attrs['saas_quality_profile'] = payload['saas_quality_profile']
+    if payload.get('error_correction_profile'):
+        attrs['error_correction_profile'] = payload['error_correction_profile']
+    if payload.get('description'):
+        attrs['description'] = payload['description']
     if payload.get('disabled'):
         attrs['disabled'] = True
 
-    nested = {}
-    td = payload.get('traffic_distribution_profile')
-    if td:
-        nested['action'] = {'traffic_distribution_profile': td}
-
-    return _hcl_block('resource', ['scm_sdwan_rule', tf_name], attrs, nested)
+    return _hcl_block('resource', ['scm_sdwan_rule', tf_name], attrs)
 
 
 def _convert_security_rule(payload: dict, folder: str) -> str:
-    """Convert security rule payload to scm_security_rule HCL."""
+    """Convert security rule payload to scm_security_rule HCL.
+
+    Based on official example: requires category, source_user, from, to, etc.
+    """
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
     attrs: dict[str, Any] = {
         'name': name,
@@ -282,12 +315,19 @@ def _convert_security_rule(payload: dict, folder: str) -> str:
         if payload.get(field):
             attrs[field] = payload[field]
 
+    attrs.setdefault('source', ['any'])
+    attrs.setdefault('destination', ['any'])
     attrs.setdefault('source_user', ['any'])
+    attrs.setdefault('category', ['any'])
+    attrs.setdefault('application', ['any'])
+    attrs.setdefault('service', ['any'])
+    attrs.setdefault('from', ['any'])
+    attrs.setdefault('to', ['any'])
 
     action = payload.get('action', 'allow')
     attrs['action'] = action
 
-    if payload.get('log_end'):
+    if payload.get('log_end') is not None:
         attrs['log_end'] = payload['log_end']
     if payload.get('disabled'):
         attrs['disabled'] = True
@@ -296,61 +336,119 @@ def _convert_security_rule(payload: dict, folder: str) -> str:
 
 
 def _convert_nat_rule(payload: dict, folder: str) -> str:
-    """Convert NAT rule payload to scm_nat_rule HCL."""
+    """Convert NAT rule payload to scm_nat_rule HCL.
+
+    Based on official example: source_translation and destination_translation
+    are nested objects with dynamic_ip_and_port, static_ip, or dynamic_ip.
+    """
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
     attrs: dict[str, Any] = {
         'name': name,
         'folder': folder,
-        'position': 'pre',
     }
 
-    for field in ('from', 'to', 'source', 'destination', 'service'):
+    for field in ('from', 'to', 'source', 'destination'):
         if payload.get(field):
             attrs[field] = payload[field]
+
+    attrs.setdefault('from', ['any'])
+    attrs.setdefault('to', ['any'])
+    attrs.setdefault('source', ['any'])
+    attrs.setdefault('destination', ['any'])
+
+    # service — Required String (not a list) in scm_nat_rule
+    svc = payload.get('service')
+    if isinstance(svc, list):
+        attrs['service'] = svc[0] if svc else 'any'
+    elif isinstance(svc, str) and svc:
+        attrs['service'] = svc
+    else:
+        attrs['service'] = 'any'
 
     if payload.get('disabled'):
         attrs['disabled'] = True
 
-    # Source/dest translation as comments (complex nested structures)
-    lines = [_hcl_block('resource', ['scm_nat_rule', tf_name], attrs)]
-    if payload.get('source_translation'):
-        lines.insert(-1, f'  # source_translation: {payload["source_translation"]}')
-    if payload.get('destination_translation'):
-        lines.insert(-1, f'  # destination_translation: {payload["destination_translation"]}')
-    return '\n'.join(lines)
+    # Source translation
+    src_trans = payload.get('source_translation')
+    if src_trans and isinstance(src_trans, dict):
+        attrs['source_translation'] = src_trans
+    elif src_trans and isinstance(src_trans, str):
+        # String description — add as comment
+        lines = [f'# source_translation: {src_trans}']
+        lines.append(_hcl_block('resource', ['scm_nat_rule', tf_name], attrs))
+        return '\n'.join(lines)
+
+    # Destination translation
+    dst_trans = payload.get('destination_translation')
+    if dst_trans and isinstance(dst_trans, dict):
+        attrs['destination_translation'] = dst_trans
+
+    return _hcl_block('resource', ['scm_nat_rule', tf_name], attrs)
 
 
 def _convert_ike_gateway(payload: dict, folder: str) -> str:
-    """Convert IKE gateway payload to scm_ike_gateway HCL."""
+    """Convert IKE gateway payload to scm_ike_gateway HCL.
+
+    Based on official example: peer_address = {ip = "x.x.x.x"},
+    authentication = {pre_shared_key = {key = "..."}},
+    protocol = {ikev1 = {...}, ikev2 = {...}}.
+    """
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
     attrs: dict[str, Any] = {
         'name': name,
         'folder': folder,
     }
 
-    nested = {}
+    # peer_address — ensure correct structure {ip = "x.x.x.x"}
     peer = payload.get('peer_address', {})
-    if peer:
-        nested['peer_address'] = peer
+    if isinstance(peer, str):
+        attrs['peer_address'] = {'ip': peer}
+    elif isinstance(peer, dict):
+        if not any(k in peer for k in ('ip', 'fqdn', 'dynamic')):
+            # Raw IP was passed as value
+            ip_val = peer.get('value', peer.get('address', ''))
+            attrs['peer_address'] = {'ip': ip_val} if ip_val else {'dynamic': {}}
+        else:
+            attrs['peer_address'] = peer
+    else:
+        attrs['peer_address'] = {'dynamic': {}}
 
-    nested['authentication'] = {
-        'pre_shared_key': {'key': 'CHANGE_ME'},
-    }
-    nested['protocol'] = {
-        'version': 'ikev2-preferred',
-    }
+    # authentication — Required object {pre_shared_key: {key: "..."}}
+    auth = payload.get('authentication', {})
+    if isinstance(auth, dict) and auth:
+        attrs['authentication'] = auth
+    else:
+        attrs['authentication'] = {
+            'pre_shared_key': {'key': 'CHANGE_ME'},
+        }
 
-    return _hcl_block('resource', ['scm_ike_gateway', tf_name], attrs, nested)
+    # protocol — Required object {version, ikev1, ikev2}
+    proto = payload.get('protocol', {})
+    if isinstance(proto, dict) and proto:
+        attrs['protocol'] = proto
+    else:
+        attrs['protocol'] = {
+            'version': 'ikev2-preferred',
+            'ikev2': {
+                'dpd': {'enable': True},
+            },
+        }
+
+    return _hcl_block('resource', ['scm_ike_gateway', tf_name], attrs)
 
 
 def _convert_ipsec_tunnel(payload: dict, folder: str) -> str:
-    """Convert IPSec tunnel payload to scm_ipsec_tunnel HCL."""
+    """Convert IPSec tunnel payload to scm_ipsec_tunnel HCL.
+
+    Based on official example: auto_key.ike_gateway is a list of objects
+    [{name = "gw-name"}], ipsec_crypto_profile is a string.
+    """
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
     attrs: dict[str, Any] = {
         'name': name,
@@ -359,71 +457,93 @@ def _convert_ipsec_tunnel(payload: dict, folder: str) -> str:
 
     if payload.get('tunnel_interface'):
         attrs['tunnel_interface'] = payload['tunnel_interface']
+    if payload.get('anti_replay') is not None:
+        attrs['anti_replay'] = payload['anti_replay']
 
-    nested = {}
+    # Build auto_key — required attribute
     auto_key = payload.get('auto_key', {})
     if auto_key:
-        nested['auto_key'] = auto_key
+        ak: dict[str, Any] = {}
+        # ike_gateway must be list of objects [{name = "..."}]
+        ike_gw = auto_key.get('ike_gateway') or auto_key.get('ike-gateway', [])
+        if isinstance(ike_gw, str):
+            ak['ike_gateway'] = [{'name': ike_gw}]
+        elif isinstance(ike_gw, list):
+            gw_list = []
+            for g in ike_gw:
+                if isinstance(g, str):
+                    gw_list.append({'name': g})
+                elif isinstance(g, dict):
+                    gw_list.append(g)
+            ak['ike_gateway'] = gw_list if gw_list else [{'name': name}]
+        else:
+            ak['ike_gateway'] = [{'name': name}]
+        crypto = auto_key.get('ipsec_crypto_profile') or auto_key.get('ipsec-crypto-profile', '') or 'default'
+        ak['ipsec_crypto_profile'] = crypto
+        attrs['auto_key'] = ak
+    else:
+        attrs['auto_key'] = {
+            'ike_gateway': [{'name': name}],
+            'ipsec_crypto_profile': 'default',
+        }
 
     if payload.get('tunnel_monitor', {}).get('enable'):
-        nested['tunnel_monitor'] = {'enable': True}
+        tm: dict[str, Any] = {'enable': True}
+        if payload['tunnel_monitor'].get('destination_ip'):
+            tm['destination_ip'] = payload['tunnel_monitor']['destination_ip']
+        attrs['tunnel_monitor'] = tm
 
-    return _hcl_block('resource', ['scm_ipsec_tunnel', tf_name], attrs, nested)
+    return _hcl_block('resource', ['scm_ipsec_tunnel', tf_name], attrs)
 
 
 def _convert_bgp_routing(payload: dict, folder: str) -> str:
-    """Convert BGP routing payload to scm_bgp_routing HCL."""
+    """Convert BGP routing payload to scm_bgp_routing HCL.
+
+    Note: scm_bgp_routing does not accept ``folder`` — it is a global
+    singleton resource. ``backbone_routing`` must be one of:
+    no-asymmetric-routing, asymmetric-routing-only, asymmetric-routing-with-load-share.
+    """
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
-    attrs: dict[str, Any] = {
-        'folder': folder,
-    }
-
-    # BGP routing is a singleton in SCM — add relevant fields as comments
     lines = [f'# BGP Routing Profile: {name}']
     if payload.get('router_id'):
         lines.append(f'# Router ID: {payload["router_id"]}')
     if payload.get('local_as'):
         lines.append(f'# Local AS: {payload["local_as"]}')
 
-    lines.append(f'resource "scm_bgp_routing" "{tf_name}" {{')
-    lines.append(f'  folder = "{folder}"')
-    lines.append('')
-    lines.append('  backbone_routing = {')
-    if payload.get('local_as'):
-        lines.append(f'    asn = "{payload["local_as"]}"')
-    lines.append('    accept_route = {')
-    lines.append('      default_route = true')
-    lines.append('    }')
-    lines.append('  }')
-    lines.append('}')
+    attrs: dict[str, Any] = {}
+    # backbone_routing is an enum, not the ASN value
+    attrs['backbone_routing'] = 'no-asymmetric-routing'
 
+    lines.append(_hcl_block('resource', ['scm_bgp_routing', tf_name], attrs))
     return '\n'.join(lines)
 
 
 def _convert_zone(payload: dict, folder: str) -> str:
     """Convert zone payload to scm_zone HCL."""
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
     attrs: dict[str, Any] = {
         'name': name,
         'folder': folder,
     }
 
-    nested = {}
     network = payload.get('network', {})
     if network:
-        nested['network'] = network
+        attrs['network'] = network
 
-    return _hcl_block('resource', ['scm_zone', tf_name], attrs, nested)
+    return _hcl_block('resource', ['scm_zone', tf_name], attrs)
 
 
 def _convert_interface(payload: dict, folder: str) -> str:
-    """Convert interface payload to scm_ethernet_interface HCL."""
+    """Convert interface payload to scm_ethernet_interface HCL.
+
+    Based on official example: layer3.ip is a list of objects [{name = "x.x.x.x/y"}].
+    """
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
     attrs: dict[str, Any] = {
         'name': name,
@@ -433,40 +553,61 @@ def _convert_interface(payload: dict, folder: str) -> str:
     if payload.get('comment'):
         attrs['comment'] = payload['comment']
 
-    # SD-WAN link settings
-    sdwan = payload.get('sdwan_link_settings')
-    lines = [_hcl_block('resource', ['scm_ethernet_interface', tf_name], attrs)]
-    if sdwan:
-        lines.insert(-1, f'  # sdwan_interface_profile: {sdwan.get("sdwan_interface_profile", "")}')
-    return '\n'.join(lines)
+    # Determine interface mode — layer3 is default for SD-WAN interfaces
+    mode = payload.get('mode', 'layer3')
+    layer_attrs: dict[str, Any] = {}
+
+    # IP addresses — official format: ip = [{name = "198.18.1.1/24"}]
+    ips = payload.get('ip_addresses') or payload.get('ip')
+    if ips:
+        if isinstance(ips, str):
+            ips = [ips]
+        layer_attrs['ip'] = [{'name': ip} for ip in ips]
+
+    attrs[mode] = layer_attrs if layer_attrs else {}
+
+    return _hcl_block('resource', ['scm_ethernet_interface', tf_name], attrs)
 
 
 def _convert_application(payload: dict, folder: str) -> str:
-    """Convert custom application payload to scm_application HCL."""
+    """Convert custom application payload to scm_application HCL.
+
+    Schema requires: category (String, Required), name (String, Required),
+    risk (String, Required — must be a string like "1", not an int).
+    """
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
     attrs: dict[str, Any] = {
         'name': name,
         'folder': folder,
     }
 
-    if payload.get('category'):
-        attrs['category'] = payload['category']
+    # category — Required String
+    attrs['category'] = payload.get('category') or 'general-internet'
     if payload.get('subcategory'):
         attrs['subcategory'] = payload['subcategory']
     if payload.get('technology'):
         attrs['technology'] = payload['technology']
-    if payload.get('risk') is not None:
-        attrs['risk'] = payload['risk']
+
+    # risk — Required String (mapper may produce int, must be str)
+    risk = payload.get('risk')
+    if risk is not None:
+        attrs['risk'] = str(risk)
+    else:
+        attrs['risk'] = '1'
 
     return _hcl_block('resource', ['scm_application', tf_name], attrs)
 
 
 def _convert_vpn_cluster(payload: dict, folder: str) -> str:
-    """Convert VPN cluster payload to scm_auto_vpn_cluster HCL."""
+    """Convert VPN cluster payload to scm_auto_vpn_cluster HCL.
+
+    Based on official example: gateways and branches are lists of objects
+    with name (serial), interfaces [{name, sdwan_link_settings}], etc.
+    """
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
     attrs: dict[str, Any] = {
         'name': name,
@@ -476,32 +617,64 @@ def _convert_vpn_cluster(payload: dict, folder: str) -> str:
     attrs['type'] = cluster_type
     attrs['enable_sdwan'] = True
 
-    # Hubs
+    # Hubs / gateways
     hubs = payload.get('hubs', [])
-    branches = payload.get('branches', [])
-
-    lines = [f'resource "scm_auto_vpn_cluster" "{tf_name}" {{']
-    for k, v in attrs.items():
-        lines.append(f'  {k} = {_hcl_value(v, 1)}')
-
     if hubs:
-        lines.append('')
+        gw_list = []
         for hub in hubs:
-            hub_name = hub if isinstance(hub, str) else hub.get('name', hub)
-            lines.append('  gateways {')
-            lines.append(f'    name = "{hub_name}"')
-            lines.append('  }')
+            if isinstance(hub, str):
+                gw_list.append({'name': hub})
+            elif isinstance(hub, dict):
+                gw_entry: dict[str, Any] = {'name': hub.get('name', '')}
+                if hub.get('priority'):
+                    gw_entry['priority'] = hub['priority']
+                if hub.get('bgp_redistribution_profile'):
+                    gw_entry['bgp_redistribution_profile'] = hub['bgp_redistribution_profile']
+                if hub.get('interfaces'):
+                    intf_list = []
+                    for intf in hub['interfaces']:
+                        intf_entry: dict[str, Any] = {'name': intf.get('name', '')}
+                        if intf.get('sdwan_link_settings'):
+                            sls = intf['sdwan_link_settings']
+                            sls_entry: dict[str, Any] = {}
+                            if sls.get('sdwan_interface_profile'):
+                                sls_entry['sdwan_interface_profile'] = sls['sdwan_interface_profile']
+                            if sls.get('sdwan_gateway'):
+                                sls_entry['sdwan_gateway'] = sls['sdwan_gateway']
+                            sls_entry['upstream_nat'] = {'enable': bool(sls.get('upstream_nat'))}
+                            intf_entry['sdwan_link_settings'] = sls_entry
+                        intf_list.append(intf_entry)
+                    gw_entry['interfaces'] = intf_list
+                gw_list.append(gw_entry)
+        attrs['gateways'] = gw_list
 
+    branches = payload.get('branches', [])
     if branches:
-        lines.append('')
+        br_list = []
         for branch in branches:
-            branch_name = branch if isinstance(branch, str) else branch.get('name', branch)
-            lines.append('  branches {')
-            lines.append(f'    name = "{branch_name}"')
-            lines.append('  }')
+            if isinstance(branch, str):
+                br_list.append({'name': branch})
+            elif isinstance(branch, dict):
+                br_entry: dict[str, Any] = {'name': branch.get('name', '')}
+                if branch.get('bgp_redistribution_profile'):
+                    br_entry['bgp_redistribution_profile'] = branch['bgp_redistribution_profile']
+                if branch.get('interfaces'):
+                    intf_list2 = []
+                    for intf in branch['interfaces']:
+                        intf_entry2: dict[str, Any] = {'name': intf.get('name', '')}
+                        if intf.get('sdwan_link_settings'):
+                            sls2 = intf['sdwan_link_settings']
+                            sls_entry2: dict[str, Any] = {}
+                            if sls2.get('sdwan_interface_profile'):
+                                sls_entry2['sdwan_interface_profile'] = sls2['sdwan_interface_profile']
+                            sls_entry2['upstream_nat'] = {'enable': bool(sls2.get('upstream_nat'))}
+                            intf_entry2['sdwan_link_settings'] = sls_entry2
+                        intf_list2.append(intf_entry2)
+                    br_entry['interfaces'] = intf_list2
+                br_list.append(br_entry)
+        attrs['branches'] = br_list
 
-    lines.append('}')
-    return '\n'.join(lines)
+    return _hcl_block('resource', ['scm_auto_vpn_cluster', tf_name], attrs)
 
 
 def _convert_sdwan_device(payload: dict, folder: str) -> str:
@@ -542,7 +715,7 @@ def _convert_interface_profile(payload: dict, folder: str) -> str:
     They are configured as part of Auto-VPN cluster link settings.
     """
     name = payload.get('name', 'unnamed')
-    tf_name = _sanitize_tf_name(name)
+    tf_name = _unique_tf_name(name)
 
     lines = [f'# SD-WAN Interface Profile: {name}']
     lines.append(f'# Note: Interface profiles are applied via scm_auto_vpn_cluster sdwan_link_settings')
@@ -604,6 +777,8 @@ def _make_provider_tf() -> str:
 }
 
 provider "scm" {
+  host          = var.scm_host
+  auth_url      = var.scm_auth_url
   client_id     = var.scm_client_id
   client_secret = var.scm_client_secret
   scope         = var.scm_tsg_id
@@ -613,7 +788,19 @@ provider "scm" {
 
 
 def _make_variables_tf(folder: str) -> str:
-    return f'''variable "scm_client_id" {{
+    return f'''variable "scm_host" {{
+  description = "SCM API hostname (without https://)"
+  type        = string
+  default     = "api.sase.paloaltonetworks.com"
+}}
+
+variable "scm_auth_url" {{
+  description = "SCM OAuth2 token endpoint"
+  type        = string
+  default     = "https://auth.apps.paloaltonetworks.com/auth/v1/oauth2/access_token"
+}}
+
+variable "scm_client_id" {{
   description = "SCM OAuth2 Client ID"
   type        = string
 }}
@@ -639,6 +826,8 @@ variable "scm_folder" {{
 
 def _make_tfvars(credentials: dict[str, str] | None = None) -> str:
     creds = credentials or {}
+    host = creds.get('host', 'api.sase.paloaltonetworks.com')
+    auth_url = creds.get('auth_url', 'https://auth.apps.paloaltonetworks.com/auth/v1/oauth2/access_token')
     cid = creds.get('client_id', 'YOUR_CLIENT_ID_HERE')
     csec = creds.get('client_secret', 'YOUR_CLIENT_SECRET_HERE')
     tsg = creds.get('tsg_id', 'YOUR_TSG_ID_HERE')
@@ -648,6 +837,10 @@ def _make_tfvars(credentials: dict[str, str] | None = None) -> str:
 #   export TF_VAR_scm_client_id="..."
 #   export TF_VAR_scm_client_secret="..."
 #   export TF_VAR_scm_tsg_id="..."
+
+# SCM API endpoints (change for QA/staging environments)
+scm_host          = "{host}"
+scm_auth_url      = "{auth_url}"
 
 scm_client_id     = "{cid}"
 scm_client_secret = "{csec}"
@@ -796,6 +989,9 @@ def generate_terraform_zip(
     Returns:
         Full path to the generated ZIP file.
     """
+    # Reset name tracker for this generation run
+    _seen_tf_names.clear()
+
     mapped = map_results(results)
 
     if selected_features is not None:

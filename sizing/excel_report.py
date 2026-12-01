@@ -101,18 +101,31 @@ def generate_sizing_report(result, output_dir):
     ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=col_count)
     row += 2
 
+    # Warnings for roles no available device can support
+    for warning in result.get('warnings', []):
+        cell = ws.cell(row=row, column=1, value=f'WARNING: {warning}')
+        cell.font = Font(name='Calibri', size=11, bold=True, color='A94442')
+        cell.fill = PatternFill(start_color='FDECEA', end_color='FDECEA', fill_type='solid')
+        cell.alignment = Alignment(wrap_text=True, vertical='center')
+        ws.merge_cells(start_row=row, start_column=1, end_row=row, end_column=col_count)
+        ws.row_dimensions[row].height = 32
+        row += 1
+    if result.get('warnings'):
+        row += 1
+
     # KPI Row
     platform_label = 'Hardware + VM-Series' if vm_series else 'Hardware'
     hub_options = result.get('hub_options', [])
     if len(hub_options) >= 2:
         hub_model_label = ' / '.join(opt['model'] for opt in hub_options)
     else:
-        hub_model_label = f'{hub["model"]}' + (f' / {hub_virtual["model"]}' if hub_virtual else '')
+        hub_model_label = (f'{hub["model"]}' if hub.get('supported', True) else 'None available') + \
+            (f' / {hub_virtual["model"]}' if hub_virtual and hub_virtual.get('supported', True) else '')
     branch_options = result.get('branch_options', [])
     if len(branch_options) >= 2:
         branch_model_label = ' / '.join(opt['model'] for opt in branch_options)
     else:
-        branch_model_label = branch['model']
+        branch_model_label = branch['model'] if branch.get('supported', True) else 'None available'
     style_kpi_cell(ws, row, 1, 'Hub Model', hub_model_label)
     style_kpi_cell(ws, row, 3, 'Branch Model', branch_model_label)
     style_kpi_cell(ws, row, 5, 'Total Devices', summary['total_devices'])
@@ -161,7 +174,10 @@ def generate_sizing_report(result, output_dir):
                 ['IPSec VPN Throughput', f'{_fmt(opt["specs"]["ipsec_vpn_throughput"])} Mbps'],
                 ['Max Concurrent Sessions', _fmt(opt['specs']['max_sessions'])],
                 ['New Sessions/Second', _fmt(opt['specs']['new_sessions_per_sec'])],
-                ['Max IPSec Tunnels', _fmt(opt['specs']['max_ipsec_tunnels'])],
+                ['Max SD-WAN IPSec Tunnels', _fmt(opt['specs']['max_sdwan_tunnels'])],
+                ['Max IPSec Tunnels (Site-to-Site)', _fmt(opt['specs']['max_ipsec_tunnels'])],
+                ['SD-WAN Policy Rules', _fmt(opt['specs'].get('sdwan_rules', 'N/A'))],
+                ['Max SD-WAN Virtual Interfaces', _fmt(opt['specs'].get('sdwan_virtual_interfaces', 'N/A'))],
                 ['Max Security Rules', _fmt(opt['specs']['max_security_rules'])],
                 ['Network Ports', opt['specs'].get('ports', '')],
                 ['Form Factor', opt['specs'].get('form_factor', '')],
@@ -191,7 +207,10 @@ def generate_sizing_report(result, output_dir):
             ['IPSec VPN Throughput', f'{_fmt(hub["specs"]["ipsec_vpn_throughput"])} Mbps'],
             ['Max Concurrent Sessions', _fmt(hub['specs']['max_sessions'])],
             ['New Sessions/Second', _fmt(hub['specs']['new_sessions_per_sec'])],
-            ['Max IPSec Tunnels', _fmt(hub['specs']['max_ipsec_tunnels'])],
+            ['Max SD-WAN IPSec Tunnels', _fmt(hub['specs']['max_sdwan_tunnels'])],
+            ['Max IPSec Tunnels (Site-to-Site)', _fmt(hub['specs']['max_ipsec_tunnels'])],
+            ['SD-WAN Policy Rules', _fmt(hub['specs'].get('sdwan_rules', 'N/A'))],
+            ['Max SD-WAN Virtual Interfaces', _fmt(hub['specs'].get('sdwan_virtual_interfaces', 'N/A'))],
             ['Max Security Rules', _fmt(hub['specs']['max_security_rules'])],
             ['Network Ports', hub['specs'].get('ports', '')],
             ['Form Factor', hub['specs'].get('form_factor', '')],
@@ -224,7 +243,10 @@ def generate_sizing_report(result, output_dir):
             ['IPSec VPN Throughput', f'{_fmt(hub_virtual["specs"]["ipsec_vpn_throughput"])} Mbps'],
             ['Max Concurrent Sessions', _fmt(hub_virtual['specs']['max_sessions'])],
             ['New Sessions/Second', _fmt(hub_virtual['specs']['new_sessions_per_sec'])],
-            ['Max IPSec Tunnels', _fmt(hub_virtual['specs']['max_ipsec_tunnels'])],
+            ['Max SD-WAN IPSec Tunnels', _fmt(hub_virtual['specs']['max_sdwan_tunnels'])],
+            ['Max IPSec Tunnels (Site-to-Site)', _fmt(hub_virtual['specs']['max_ipsec_tunnels'])],
+            ['SD-WAN Policy Rules', _fmt(hub_virtual['specs'].get('sdwan_rules', 'N/A'))],
+            ['Max SD-WAN Virtual Interfaces', _fmt(hub_virtual['specs'].get('sdwan_virtual_interfaces', 'N/A'))],
             ['Max Security Rules', _fmt(hub_virtual['specs']['max_security_rules'])],
             ['Form Factor', hub_virtual['specs'].get('form_factor', '')],
             ['Device Count', hub_virtual['device_count']],
@@ -257,7 +279,10 @@ def generate_sizing_report(result, output_dir):
                 ['IPSec VPN Throughput', f'{_fmt(opt["specs"]["ipsec_vpn_throughput"])} Mbps'],
                 ['Max Concurrent Sessions', _fmt(opt['specs']['max_sessions'])],
                 ['New Sessions/Second', _fmt(opt['specs']['new_sessions_per_sec'])],
-                ['Max IPSec Tunnels', _fmt(opt['specs']['max_ipsec_tunnels'])],
+                ['Max SD-WAN IPSec Tunnels', _fmt(opt['specs']['max_sdwan_tunnels'])],
+                ['Max IPSec Tunnels (Site-to-Site)', _fmt(opt['specs']['max_ipsec_tunnels'])],
+                ['SD-WAN Policy Rules', _fmt(opt['specs'].get('sdwan_rules', 'N/A'))],
+                ['Max SD-WAN Virtual Interfaces', _fmt(opt['specs'].get('sdwan_virtual_interfaces', 'N/A'))],
                 ['Max Security Rules', _fmt(opt['specs']['max_security_rules'])],
                 ['Network Ports', opt['specs'].get('ports', '')],
                 ['Form Factor', opt['specs'].get('form_factor', '')],
@@ -287,7 +312,10 @@ def generate_sizing_report(result, output_dir):
             ['IPSec VPN Throughput', f'{_fmt(branch["specs"]["ipsec_vpn_throughput"])} Mbps'],
             ['Max Concurrent Sessions', _fmt(branch['specs']['max_sessions'])],
             ['New Sessions/Second', _fmt(branch['specs']['new_sessions_per_sec'])],
-            ['Max IPSec Tunnels', _fmt(branch['specs']['max_ipsec_tunnels'])],
+            ['Max SD-WAN IPSec Tunnels', _fmt(branch['specs']['max_sdwan_tunnels'])],
+            ['Max IPSec Tunnels (Site-to-Site)', _fmt(branch['specs']['max_ipsec_tunnels'])],
+            ['SD-WAN Policy Rules', _fmt(branch['specs'].get('sdwan_rules', 'N/A'))],
+            ['Max SD-WAN Virtual Interfaces', _fmt(branch['specs'].get('sdwan_virtual_interfaces', 'N/A'))],
             ['Max Security Rules', _fmt(branch['specs']['max_security_rules'])],
             ['Network Ports', branch['specs'].get('ports', '')],
             ['Form Factor', branch['specs'].get('form_factor', '')],
@@ -308,7 +336,7 @@ def generate_sizing_report(result, output_dir):
     # --- Tunnel Calculation ---
     tunnel_calc = result.get('tunnel_calc', {})
     if tunnel_calc:
-        row = _write_section_header(ws, row, 'IPSec Tunnel Calculation', col_count)
+        row = _write_section_header(ws, row, 'SD-WAN IPSec Tunnel Calculation', col_count)
         bd = tunnel_calc.get('breakdown', {})
         tunnel_rows = [
             ['Hub -- Private ISPs', bd.get('hub', {}).get('private', ''), tunnel_calc.get('hub_private_tunnels', 0)],
@@ -382,7 +410,7 @@ def generate_sizing_report(result, output_dir):
     headers = [
         'Model', 'Series', 'FW Throughput (Mbps)', 'TP Throughput (Mbps)',
         'SSL Decrypt (Mbps)', 'IPSec Throughput (Mbps)', 'Max Sessions',
-        'New Sess/Sec', 'Max IPSec Tunnels', 'Max Rules', 'Form Factor',
+        'New Sess/Sec', 'Max SD-WAN Tunnels', 'Max IPSec Tunnels', 'SD-WAN Rules', 'Max SD-WAN Virtual IFs', 'Max Rules', 'Form Factor',
         'Ports', 'Role', 'Description',
     ]
 
@@ -410,7 +438,10 @@ def generate_sizing_report(result, output_dir):
                 specs['ipsec_vpn_throughput'],
                 specs['max_sessions'],
                 specs['new_sessions_per_sec'],
+                specs['max_sdwan_tunnels'],
                 specs['max_ipsec_tunnels'],
+                specs.get('sdwan_rules', 0),
+                specs.get('sdwan_virtual_interfaces', 0),
                 specs['max_security_rules'],
                 specs.get('form_factor', ''),
                 specs.get('ports', ''),

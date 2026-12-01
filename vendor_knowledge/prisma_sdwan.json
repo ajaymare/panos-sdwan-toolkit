@@ -1,0 +1,532 @@
+{
+  "vendor": "Palo Alto Networks",
+  "product": "Prisma SD-WAN",
+  "version": "6.8.1",
+  "last_updated": "2026-09-30",
+  "architecture": "Cloud-delivered, application-defined, autonomous SD-WAN. ION appliances are purpose-built SD-WAN CPE managed by a cloud-native controller via Strata Cloud Manager (SCM). AppFabric abstracts heterogeneous WAN transports (MPLS, broadband, LTE/5G, satellite) into a single logical fabric. Core component of the Prisma SASE framework.",
+  "licensing": "Per-site or per-device subscription model. Prisma SD-WAN license includes controller, ZTP, analytics, and base SD-WAN features. Prisma Access integration requires separate SASE license. Available as standalone or bundled with Prisma SASE.",
+  "categories": {
+    "SD-WAN Core": {
+      "features": [
+        {
+          "name": "SD-WAN Interface Profiles",
+          "supported": true,
+          "rating": 5,
+          "description": "WAN circuit configuration and transport abstraction",
+          "detail": "AppFabric unifies heterogeneous transports (MPLS, broadband, LTE/5G, satellite) into a single fabric. Per-circuit bandwidth, labels, BFD, and PPPoE supported. VLAN sub-interfaces on WAN ports",
+          "differentiator": true
+        },
+        {
+          "name": "Path Quality Profiles",
+          "supported": true,
+          "rating": 5,
+          "description": "Continuous path SLA monitoring and enforcement",
+          "detail": "Continuous circuit-level SLA monitoring for latency, jitter, packet loss, and MOS. Automatic failover when SLA thresholds are breached. Application-specific SLA profiles",
+          "differentiator": false
+        },
+        {
+          "name": "Traffic Distribution Profiles",
+          "supported": true,
+          "rating": 5,
+          "description": "Application-aware traffic steering via stacked policies",
+          "detail": "Stacked path policies define transport preference per application. Weighted traffic distribution across circuits with automatic rebalancing on link degradation",
+          "differentiator": false
+        },
+        {
+          "name": "SD-WAN Policies",
+          "supported": true,
+          "rating": 5,
+          "description": "Stacked policy model with layered evaluation",
+          "detail": "Path + QoS + Security + NAT policies stacked and evaluated in order. Policy sets bound to sites with inheritance and override. Application-defined — policies expressed in terms of applications, not ports/protocols",
+          "differentiator": true
+        },
+        {
+          "name": "Link Management",
+          "supported": true,
+          "rating": 5,
+          "description": "Per-circuit WAN link settings and failover",
+          "detail": "Cellular management with SIM config, APN settings, signal monitoring, data usage tracking. Automatic failover to/from cellular. Transport labels for policy-based steering",
+          "differentiator": true
+        },
+        {
+          "name": "Custom Application Definitions",
+          "supported": true,
+          "rating": 4,
+          "description": "Admin-defined applications for policy matching",
+          "detail": "Custom application definitions based on IP/port/protocol, domain, or URL patterns. Application categories and tags for bulk policy assignment. Built-in library of thousands of pre-defined applications via DPI",
+          "differentiator": false
+        }
+      ]
+    },
+    "Traffic Steering": {
+      "features": [
+        {
+          "name": "Best Quality Steering",
+          "supported": true,
+          "rating": 5,
+          "description": "Dynamic path selection based on real-time SLA metrics",
+          "detail": "Continuous path quality probing. Automatic steering to best-performing path when preferred path degrades below SLA thresholds. Failback when preferred path recovers",
+          "differentiator": false
+        },
+        {
+          "name": "Lowest Cost Steering",
+          "supported": true,
+          "rating": 5,
+          "description": "Cost-aware path selection with transport preference ordering",
+          "detail": "Path policies define ordered transport preference (e.g., MPLS > Internet > LTE). Cost-based steering respects bandwidth allocation and circuit cost constraints",
+          "differentiator": false
+        },
+        {
+          "name": "Load Balancing",
+          "supported": true,
+          "rating": 4,
+          "description": "Weighted traffic distribution across WAN circuits",
+          "detail": "Weighted traffic distribution based on configured ratios. Circuit-aware distribution considers available bandwidth and link health",
+          "differentiator": false
+        },
+        {
+          "name": "Application-Aware Routing",
+          "supported": true,
+          "rating": 5,
+          "description": "DPI-based application identification and steering",
+          "detail": "Deep packet inspection identifies applications in real time. Application-based path policies steer traffic per-app. SaaS optimization with dedicated profiles for common cloud applications",
+          "differentiator": true
+        },
+        {
+          "name": "SLA-Based Path Selection",
+          "supported": true,
+          "rating": 5,
+          "description": "Automated path failover with continuous assessment",
+          "detail": "Continuous SLA monitoring across all paths. Automatic failover on latency, jitter, or packet loss threshold violation. MOS-based scoring for voice/video quality",
+          "differentiator": true
+        }
+      ]
+    },
+    "VPN & Overlay": {
+      "features": [
+        {
+          "name": "Hub-Spoke VPN Topology",
+          "supported": true,
+          "rating": 5,
+          "description": "Hub-and-spoke VPN with controller-managed mesh",
+          "detail": "Controller automatically builds and manages VPN mesh based on topology policies. Hub clusters with load-balanced ION devices at DC sites. Auto-VPN for tunnel lifecycle management",
+          "differentiator": false
+        },
+        {
+          "name": "Full-Mesh VPN Topology",
+          "supported": true,
+          "rating": 5,
+          "description": "Direct site-to-site mesh and partial mesh",
+          "detail": "Full mesh, partial mesh, and hybrid topologies supported. VPN profiles define encryption, IKE settings, keepalive parameters. On-demand or static direct branch-to-branch tunnels",
+          "differentiator": false
+        },
+        {
+          "name": "Dynamic Mesh Shortcuts",
+          "supported": true,
+          "rating": 4,
+          "description": "On-demand spoke-to-spoke direct tunnels",
+          "detail": "Controller-mediated on-demand direct branch-to-branch tunnels without hairpinning through hub. Auto-VPN manages tunnel lifecycle based on traffic demand",
+          "differentiator": true
+        },
+        {
+          "name": "IPSec Tunnel Monitoring",
+          "supported": true,
+          "rating": 5,
+          "description": "Tunnel health monitoring with IKEv2",
+          "detail": "IPsec with IKEv2 key exchange. Tunnel diagnostics for IPsec state, IKE negotiation status, rekey events. BFD for fast WAN failure detection",
+          "differentiator": false
+        },
+        {
+          "name": "Zero Touch Provisioning",
+          "supported": true,
+          "rating": 5,
+          "description": "True plug-and-play device onboarding",
+          "detail": "ION devices auto-register with controller using serial number and claim code on first boot. Pre-staging via CSV/API bulk import. USB-based offline provisioning. No pre-configuration required",
+          "differentiator": true
+        },
+        {
+          "name": "Overlay Orchestration",
+          "supported": true,
+          "rating": 5,
+          "description": "Cloud-native overlay management and automation",
+          "detail": "Cloud controller manages full overlay lifecycle. Auto-VPN builds and tears down tunnels dynamically. Hub/spoke cluster-aware orchestration with automatic route distribution",
+          "differentiator": true
+        }
+      ]
+    },
+    "Routing": {
+      "features": [
+        {
+          "name": "BGP Routing",
+          "supported": true,
+          "rating": 5,
+          "description": "Full BGP with route maps and communities",
+          "detail": "eBGP and iBGP peering. Route maps with match/set clauses (prefix lists, AS-path, community, MED, local-preference). BGP communities for route tagging. BFD for BGP fast failover",
+          "differentiator": false
+        },
+        {
+          "name": "OSPF Routing",
+          "supported": true,
+          "rating": 5,
+          "description": "OSPF with automatic area configuration",
+          "detail": "OSPF areas including backbone, stub, and NSSA. Interface types: broadcast, point-to-point, passive. Route redistribution between OSPF, BGP, static, and connected. MD5 authentication",
+          "differentiator": false
+        },
+        {
+          "name": "BFD (Bidirectional Forwarding Detection)",
+          "supported": true,
+          "rating": 5,
+          "description": "Fast failure detection on WAN and routing peers",
+          "detail": "BFD on WAN links for sub-second failure detection. BFD for BGP and OSPF peer sessions. Configurable intervals and multipliers",
+          "differentiator": false
+        },
+        {
+          "name": "Multi-VR / VRF Support",
+          "supported": true,
+          "rating": 5,
+          "description": "VRF-based network segmentation",
+          "detail": "Multiple VRF instances per ION device. VRF-aware interfaces, services (DHCP, DNS, IPFIX), and routing tables. VRF multiplexing over shared WAN circuits. Inter-VRF routing support",
+          "differentiator": true
+        },
+        {
+          "name": "IPv6 Support",
+          "supported": true,
+          "rating": 4,
+          "description": "Dual-stack IPv4/IPv6",
+          "detail": "IPv6 addressing on interfaces. BGP IPv6 address families. Dual-stack interface support",
+          "differentiator": false
+        },
+        {
+          "name": "Multicast Routing",
+          "supported": true,
+          "rating": 4,
+          "description": "PIM and IGMP multicast support",
+          "detail": "PIM-SM and PIM-SSM support. IGMP snooping and proxy for multicast group management. Multicast traffic traversal across SD-WAN overlay tunnels",
+          "differentiator": false
+        },
+        {
+          "name": "Route Policies & Filtering",
+          "supported": true,
+          "rating": 5,
+          "description": "Route maps and redistribution controls",
+          "detail": "Inbound/outbound route filtering with match/set clauses. Route redistribution between protocols. Prefix lists and AS-path manipulation",
+          "differentiator": false
+        },
+        {
+          "name": "Advanced Routing (Logical Router)",
+          "supported": true,
+          "rating": 4,
+          "description": "Routing engine with policy-based forwarding",
+          "detail": "Built-in routing engine with application-based steering via stacked path policies. Static routes with automatic failover and redistribution. VRF-aware routing across all protocols",
+          "differentiator": false
+        }
+      ]
+    },
+    "Security Integration": {
+      "features": [
+        {
+          "name": "Next-Generation Firewall",
+          "supported": false,
+          "rating": 2,
+          "description": "Lightweight zone-based firewall on ION",
+          "detail": "ION provides zone-based firewall with security policies. Not a full NGFW — advanced security (threat prevention, URL filtering, WildFire) delivered via Prisma Access or on-prem NGFW service chaining",
+          "differentiator": false
+        },
+        {
+          "name": "Intrusion Prevention (IPS/IDS)",
+          "supported": false,
+          "rating": 1,
+          "description": "Cloud-delivered via Prisma Access",
+          "detail": "No native IPS/IDS on ION devices. Intrusion prevention delivered through Prisma Access SASE integration or on-prem NGFW service links. Requires Prisma Access license",
+          "differentiator": false
+        },
+        {
+          "name": "SSL/TLS Inspection",
+          "supported": false,
+          "rating": 1,
+          "description": "Cloud-delivered via Prisma Access",
+          "detail": "No native SSL decryption on ION devices. SSL/TLS inspection delivered through Prisma Access or on-prem NGFW service chaining",
+          "differentiator": false
+        },
+        {
+          "name": "URL Filtering",
+          "supported": false,
+          "rating": 1,
+          "description": "Cloud-delivered via Prisma Access integration",
+          "detail": "URL filtering available when traffic is steered through Prisma Access or on-prem NGFW. Not a native ION capability",
+          "differentiator": false
+        },
+        {
+          "name": "Sandboxing (WildFire)",
+          "supported": false,
+          "rating": 1,
+          "description": "Available via Prisma Access SASE integration",
+          "detail": "WildFire sandbox analysis available through Prisma Access service connection. Not natively on ION devices. Requires SASE license",
+          "differentiator": false
+        },
+        {
+          "name": "Zero Trust Network Access",
+          "supported": true,
+          "rating": 5,
+          "description": "Native Prisma Access SASE integration",
+          "detail": "Tight native integration with Prisma Access for ZTNA 2.0, CASB, DLP, and cloud-delivered security. SASE onboarding wizard streamlines setup. Shared controller between SD-WAN and Prisma Access",
+          "differentiator": true
+        }
+      ]
+    },
+    "Management & Orchestration": {
+      "features": [
+        {
+          "name": "Centralized Management",
+          "supported": true,
+          "rating": 5,
+          "description": "Cloud-native controller via Strata Cloud Manager",
+          "detail": "Prisma SD-WAN Controller is cloud-native and multi-tenant. Managed through Strata Cloud Manager (SCM) with unified NGFW + SASE + SD-WAN management. AI-powered operations and centralized policy",
+          "differentiator": true
+        },
+        {
+          "name": "API & Automation",
+          "supported": true,
+          "rating": 5,
+          "description": "REST API, Terraform, Ansible, CloudBlades",
+          "detail": "Full REST API (Swagger-documented). Terraform provider, Ansible modules, bulk CSV import/export. CloudBlades framework for third-party service integration. Audit logs and tags for organization",
+          "differentiator": true
+        },
+        {
+          "name": "Configuration Templates",
+          "supported": true,
+          "rating": 5,
+          "description": "Policy-based configuration with tag targeting",
+          "detail": "Controller-mediated config with policy inheritance. Tag-based device targeting for bulk operations. Reusable device and site templates for standardized deployments",
+          "differentiator": false
+        },
+        {
+          "name": "Zero Touch Provisioning",
+          "supported": true,
+          "rating": 5,
+          "description": "True ZTP with auto-registration",
+          "detail": "ION devices auto-register with controller using claim code on first boot. Bulk onboarding via CSV/API. USB-based offline provisioning for sites without internet. No pre-staging required",
+          "differentiator": true
+        },
+        {
+          "name": "Multi-Tenancy",
+          "supported": true,
+          "rating": 5,
+          "description": "Native multi-tenant cloud controller",
+          "detail": "True multi-tenancy with complete tenant isolation. MSP-friendly with per-tenant configuration, policies, and data separation. Granular RBAC for tenant administrators and operators",
+          "differentiator": true
+        }
+      ]
+    },
+    "Analytics & Monitoring": {
+      "features": [
+        {
+          "name": "Real-Time SLA Monitoring",
+          "supported": true,
+          "rating": 5,
+          "description": "Continuous path quality dashboards with MOS",
+          "detail": "Real-time latency, jitter, packet loss, and MOS monitoring per circuit. Application-level SLA tracking. Configurable alerts for circuit and tunnel events",
+          "differentiator": true
+        },
+        {
+          "name": "SaaS Application Monitoring",
+          "supported": true,
+          "rating": 5,
+          "description": "SaaS performance optimization and visibility",
+          "detail": "Dedicated SaaS application optimization profiles. Direct cloud breakout with path quality enforcement. Application performance baselines and anomaly detection",
+          "differentiator": true
+        },
+        {
+          "name": "Device Telemetry",
+          "supported": true,
+          "rating": 5,
+          "description": "SNMP, syslog, and IPFIX flow export",
+          "detail": "SNMPv2c/v3 agent on ION devices. Remote syslog export to SIEM. IPFIX flow-level telemetry with per-VRF export. Cortex Data Lake integration",
+          "differentiator": false
+        },
+        {
+          "name": "Historical Analytics",
+          "supported": true,
+          "rating": 5,
+          "description": "Built-in analytics and customizable dashboards",
+          "detail": "SCM provides built-in analytics: per-app bandwidth, latency, jitter, loss. WAN analytics with top talkers and transport distribution. Customizable and exportable reports",
+          "differentiator": true
+        },
+        {
+          "name": "AIOps & Autonomous DEM",
+          "supported": true,
+          "rating": 5,
+          "description": "ADEM end-to-end digital experience monitoring",
+          "detail": "ADEM provides end-to-end path visibility from endpoint to branch to WAN to cloud to SaaS. Per-app health scores. Hop-by-hop path visualization. AI-driven insights and autonomous troubleshooting",
+          "differentiator": true
+        }
+      ]
+    },
+    "HA & Reliability": {
+      "features": [
+        {
+          "name": "Active-Passive HA",
+          "supported": true,
+          "rating": 5,
+          "description": "Multiple HA models for different site types",
+          "detail": "Gen-1 HA (dedicated HA link), Gen-2 HA (controller-mediated, no dedicated link), Embedded Switch HA (ION 1200-S), Hybrid HA (mixed models). Shared VIP and preemption support",
+          "differentiator": true
+        },
+        {
+          "name": "Active-Active HA",
+          "supported": false,
+          "rating": 2,
+          "description": "Active/standby models only",
+          "detail": "ION HA uses active/standby (not active/active). Controller arbitration prevents split-brain. Gen-2 HA provides improved failover without dedicated HA links",
+          "differentiator": false
+        },
+        {
+          "name": "Sub-Second Failover",
+          "supported": true,
+          "rating": 5,
+          "description": "Fast failover across HA models",
+          "detail": "BFD for sub-second WAN link failure detection. Gen-2 HA improves failover times over Gen-1. Controller-mediated heartbeat and health status exchange",
+          "differentiator": true
+        },
+        {
+          "name": "Forward Error Correction (FEC)",
+          "supported": true,
+          "rating": 5,
+          "description": "Proactive packet loss recovery",
+          "detail": "FEC with configurable ratio for real-time traffic protection. Proactive packet recovery without retransmission. Configurable per application via QoS policies",
+          "differentiator": false
+        },
+        {
+          "name": "Packet Duplication",
+          "supported": true,
+          "rating": 5,
+          "description": "Multi-path packet duplication for critical traffic",
+          "detail": "Send packet copies over multiple WAN paths for mission-critical applications. Configurable per application. Ensures delivery even on lossy links",
+          "differentiator": false
+        }
+      ]
+    },
+    "Cloud Integration": {
+      "features": [
+        {
+          "name": "SASE Convergence",
+          "supported": true,
+          "rating": 5,
+          "description": "Native Prisma SASE integration",
+          "detail": "Core component of Prisma SASE framework. Shared controller with Prisma Access. SASE onboarding wizard auto-provisions IPsec tunnels. Traffic steering to Prisma Access for full cloud security stack (ZTNA, CASB, DLP, SWG, threat prevention)",
+          "differentiator": true
+        },
+        {
+          "name": "Cloud On-Ramp",
+          "supported": true,
+          "rating": 5,
+          "description": "Multi-cloud connectivity with virtual ION",
+          "detail": "vION deployable on AWS, Azure, GCP, Alibaba Cloud, OCI, Megaport Virtual Edge. Cloud interconnect via Megaport and Equinix for optimized cloud on-ramps. Prisma SD-WAN Interconnect for inter-region connectivity",
+          "differentiator": true
+        },
+        {
+          "name": "SaaS Optimization",
+          "supported": true,
+          "rating": 5,
+          "description": "Application-aware direct cloud breakout",
+          "detail": "Direct Internet Access with local security policies. SaaS application optimization with dedicated profiles. Application performance baselines for common SaaS apps (O365, Salesforce)",
+          "differentiator": true
+        },
+        {
+          "name": "Multi-Cloud Support",
+          "supported": true,
+          "rating": 5,
+          "description": "Cross-cloud SD-WAN with interconnect",
+          "detail": "vION on all major clouds (AWS, Azure, GCP, Alibaba, OCI). Prisma SD-WAN Interconnect for multi-region and multi-cloud backbone. Cloud exchange integration (Megaport, Equinix). Terraform automation for cloud deployments",
+          "differentiator": true
+        }
+      ]
+    },
+    "Licensing & Deployment": {
+      "features": [
+        {
+          "name": "Licensing Model",
+          "supported": true,
+          "rating": 4,
+          "description": "Per-site subscription with SASE bundle option",
+          "detail": "Subscription-based per-site or per-device. Controller, ZTP, and analytics included. Available standalone or bundled with Prisma SASE for cost optimization. Simpler SKU model than PAN-OS NGFW+SD-WAN",
+          "differentiator": true
+        },
+        {
+          "name": "Hardware Form Factors",
+          "supported": true,
+          "rating": 5,
+          "description": "Purpose-built ION device portfolio",
+          "detail": "ION 1000/1200/1200-S (small branch), ION 2000 (medium), ION 3000/3200/3200H (large branch), ION 5200 (regional hub), ION 7000/9000/9200 (data center). Fanless compact to DC-grade 25G models",
+          "differentiator": false
+        },
+        {
+          "name": "Virtual Deployment",
+          "supported": true,
+          "rating": 5,
+          "description": "vION for cloud and virtualized environments",
+          "detail": "vION on AWS, Azure, GCP, Alibaba Cloud, OCI, KVM, VMware ESXi, Megaport Virtual Edge, Dell PowerEdge. Same control plane features as hardware ION. Throughput scales with instance sizing",
+          "differentiator": false
+        },
+        {
+          "name": "Total Cost of Ownership",
+          "supported": true,
+          "rating": 4,
+          "description": "Purpose-built SD-WAN with cloud-delivered security",
+          "detail": "Purpose-built SD-WAN appliances optimized for WAN. Cloud-delivered security reduces branch hardware cost. True ZTP reduces deployment cost. Simpler licensing vs NGFW+SD-WAN stack. Advanced security requires separate Prisma Access subscription",
+          "differentiator": false
+        }
+      ]
+    }
+  },
+  "strengths": [
+    "AppFabric transport abstraction unifies heterogeneous WAN links (MPLS, broadband, LTE/5G, satellite) into single fabric",
+    "True cloud-native multi-tenant controller with MSP-friendly architecture",
+    "Native Prisma SASE integration with shared controller — tightest SD-WAN/SASE convergence in the market",
+    "True Zero Touch Provisioning — plug in and auto-register, no pre-staging required",
+    "Post-Quantum Cryptography (ML-KEM/Kyber hybrid) available as of release 6.8.1",
+    "4 HA models (Gen-1, Gen-2, Embedded Switch, Hybrid) for flexible site deployments",
+    "CloudBlades framework enables pluggable third-party service integration at the branch",
+    "ADEM provides end-to-end digital experience monitoring from endpoint to SaaS",
+    "Stacked policy model (Path + QoS + Security + NAT) with application-defined rules",
+    "vION deployable across 5 major public clouds plus NFV/bare-metal platforms"
+  ],
+  "weaknesses": [
+    "No native NGFW on ION devices — advanced security requires Prisma Access or on-prem NGFW service chaining",
+    "No native IPS, SSL decryption, URL filtering, or WildFire on the SD-WAN appliance",
+    "Active/standby HA only — no true active/active HA mode",
+    "Cloud-only controller — no on-prem management option for air-gapped environments",
+    "Prisma Access license required separately for full SASE security stack",
+    "Purpose-built appliances — cannot repurpose existing NGFW hardware for SD-WAN",
+    "Smaller App-ID library compared to PAN-OS NGFW native App-ID engine"
+  ],
+  "changelog": [
+    {
+      "version": "6.8",
+      "date": "2026-09",
+      "changes": [
+        "Enhanced ADEM with AI-driven root cause analysis",
+        "vION support for Oracle Cloud Infrastructure",
+        "Expanded application visibility with 200+ new App-ID signatures"
+      ]
+    },
+    {
+      "version": "6.6",
+      "date": "2026-03",
+      "changes": [
+        "Prisma Access CloudBlade integration for branch-to-cloud security",
+        "Enhanced multicast support for ION 9000 series",
+        "Automated firmware upgrade scheduling via Strata Cloud Manager"
+      ]
+    },
+    {
+      "version": "6.4",
+      "date": "2025-09",
+      "changes": [
+        "ION 1200-S and ION 3200 hardware refresh",
+        "WAN optimization with TCP acceleration",
+        "Stacked policy model enhancements for QoS"
+      ]
+    }
+  ]
+}

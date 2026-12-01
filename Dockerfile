@@ -1,9 +1,16 @@
 FROM python:3.12-slim
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    nginx openssl \
+    nginx openssl curl unzip gnupg \
     && rm -rf /var/lib/apt/lists/*
 
+# Install Terraform
+RUN curl -fsSL https://releases.hashicorp.com/terraform/1.9.8/terraform_1.9.8_linux_amd64.zip -o /tmp/terraform.zip \
+    && unzip /tmp/terraform.zip -d /usr/local/bin/ \
+    && rm /tmp/terraform.zip \
+    && terraform version
+
+ENV MPLCONFIGDIR=/tmp/matplotlib
 WORKDIR /app
 
 COPY requirements.txt .

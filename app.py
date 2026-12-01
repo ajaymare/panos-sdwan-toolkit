@@ -8,7 +8,11 @@ import uuid
 import xml.etree.ElementTree as ET
 import zipfile
 
+import requests
+import urllib3
 from flask import Flask, render_template, request, send_file, jsonify, Response
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 import config as app_config
 from parsers import config_detector, registry
@@ -27,9 +31,14 @@ from sizing.rag.retrieval import get_docs_for_sizing_result
 from sizing.rag.refresh import auto_refresh_if_stale, refresh_datasheets, get_status as rag_status
 from poc.generator import generate_poc_zip, generate_poc_terraform_zip, build_inputs_from_wizard
 from poc.html_dashboard import generate_poc_dashboard
+from architecture.generator import generate_architecture_doc, summary_html as architecture_summary_html
 from advisor.engine import generate_recommendation
 from advisor.html_dashboard import generate_advisor_dashboard
 from advisor.excel_report import generate_advisor_report
+from comparison.engine import compare_vendors
+from comparison.html_dashboard import generate_comparison_dashboard
+from comparison.excel_report import generate_comparison_report
+from vendor_knowledge.schema import list_vendors as list_vendor_knowledge
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = app_config.MAX_CONTENT_LENGTH
@@ -269,10 +278,13 @@ def parse():
         # Generate dashboard HTML fragment
         dashboard_html = generate_dashboard_fragment(configs_data)
 
-        # Cache parsed results for Ansible generation
+        # Cache parsed results for Ansible generation and agent context
         _cache_cleanup()
+        from report.scorer import score_configs
+        scorer_output = score_configs(configs_data)
         _session_cache[session_id] = {
             'configs_data': configs_data,
+            'scorer': scorer_output,
             'timestamp': time.time(),
         }
 
@@ -304,6 +316,8 @@ def download(session_id, filename):
 
     if filename.endswith('.zip'):
         mimetype = 'application/zip'
+    elif filename.endswith('.docx'):
+        mimetype = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
     else:
         mimetype = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
 
@@ -353,8 +367,14 @@ def parse_migration():
         cid = request.form.get('scm_client_id', '').strip()
         csec = request.form.get('scm_client_secret', '').strip()
         ctsg = request.form.get('scm_tsg_id', '').strip()
+        chost = request.form.get('scm_host', '').strip()
+        cauth = request.form.get('scm_auth_url', '').strip()
         if cid or csec or ctsg:
             credentials = {'client_id': cid, 'client_secret': csec, 'tsg_id': ctsg}
+            if chost:
+                credentials['host'] = chost
+            if cauth:
+                credentials['auth_url'] = cauth
 
         # Map results to SCM payloads
         mapped = map_results(all_results)
@@ -493,8 +513,14 @@ def run_terraform(session_id):
 
     # Write credentials to terraform.tfvars
     if client_id and client_secret and tsg_id:
+        scm_host = creds.get('host', '').strip() or 'api.sase.paloaltonetworks.com'
+        # Strip protocol and trailing slash — provider expects bare hostname
+        scm_host = scm_host.replace('https://', '').replace('http://', '').rstrip('/')
+        scm_auth_url = creds.get('auth_url', '').strip() or 'https://auth.apps.paloaltonetworks.com/auth/v1/oauth2/access_token'
         tfvars_path = os.path.join(tf_root, 'terraform.tfvars')
         with open(tfvars_path, 'w') as vf:
+            vf.write(f'scm_host          = "{scm_host}"\n')
+            vf.write(f'scm_auth_url      = "{scm_auth_url}"\n')
             vf.write(f'scm_client_id     = "{client_id}"\n')
             vf.write(f'scm_client_secret = "{client_secret}"\n')
             vf.write(f'scm_tsg_id        = "{tsg_id}"\n')
@@ -628,6 +654,13 @@ def sizing():
         excel_path = generate_sizing_report(result, output_dir=session_dir)
         excel_filename = os.path.basename(excel_path)
 
+        # Cache sizing result for agent context
+        _cache_cleanup()
+        _session_cache[session_id] = {
+            'sizing_result': result,
+            'timestamp': time.time(),
+        }
+
         return jsonify({
             'dashboard_html': dashboard_html,
             'excel_url': f'/download/{session_id}/{excel_filename}',
@@ -704,6 +737,27 @@ def poc_config():
         return jsonify({'error': f'Unexpected error: {e}'}), 500
 
 
+@app.route('/generate-architecture', methods=['POST'])
+def architecture_doc():
+    """Generate a customer-ready PAN-OS SD-WAN solution architecture document (.docx)."""
+    try:
+        answers = request.get_json(silent=True)
+        if not isinstance(answers, dict):
+            return jsonify({'error': 'Expected a JSON object of answers'}), 400
+        session_id, session_dir = _make_session_dir()
+        doc_path, summary = generate_architecture_doc(answers, session_dir)
+        return jsonify({
+            'dashboard_html': architecture_summary_html(summary),
+            'doc_url': f'/download/{session_id}/{os.path.basename(doc_path)}',
+            'doc_filename': os.path.basename(doc_path),
+            'session_id': session_id,
+        })
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'error': f'Unexpected error: {e}'}), 500
+
+
 @app.route('/advisor-recommend', methods=['POST'])
 def advisor_recommend():
     """Run SD-WAN Advisor recommendation engine."""
@@ -712,11 +766,18 @@ def advisor_recommend():
 
         inputs = {
             'existing_pa': request.form.get('existing_pa', 'no'),
-            'competitor': request.form.get('competitor', 'none'),
             'branch_count': request.form.get('branch_count', '11-50'),
             'hub_count': request.form.get('hub_count', '1'),
             'security': request.form.get('security', 'full_ngfw'),
             'management': request.form.get('management', 'no_preference'),
+            'wan_architecture': request.form.get('wan_architecture', 'hybrid_mpls_internet'),
+            'app_mix': request.form.get('app_mix', 'mixed'),
+            'remote_workforce': request.form.get('remote_workforce', 'minimal'),
+            'it_staffing': request.form.get('it_staffing', 'small_team'),
+            'compliance': request.form.get('compliance', 'none'),
+            'timeline': request.form.get('timeline', '3_6_months'),
+            'budget_model': request.form.get('budget_model', 'blended'),
+            'existing_sdwan': request.form.get('existing_sdwan', 'none'),
             'priorities': request.form.getlist('priorities'),
         }
 
@@ -724,6 +785,13 @@ def advisor_recommend():
         dashboard_html = generate_advisor_dashboard(result)
         excel_path = generate_advisor_report(result, output_dir=session_dir)
         excel_filename = os.path.basename(excel_path)
+
+        # Cache advisor result for agent context
+        _cache_cleanup()
+        _session_cache[session_id] = {
+            'advisor_result': result,
+            'timestamp': time.time(),
+        }
 
         return jsonify({
             'dashboard_html': dashboard_html,
@@ -736,6 +804,261 @@ def advisor_recommend():
         return jsonify({'error': str(e)}), 400
     except Exception as e:
         return jsonify({'error': f'Unexpected error: {e}'}), 500
+
+
+@app.route('/list-vendors', methods=['GET'])
+def list_vendors_route():
+    """Return available vendor knowledge base files."""
+    try:
+        return jsonify({'vendors': list_vendor_knowledge()})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/compare-vendors', methods=['POST'])
+def compare_vendors_route():
+    """Run vendor comparison and return dashboard + Excel."""
+    try:
+        data = request.get_json()
+        # Support both new list format and legacy vendor_a/vendor_b
+        vendors = data.get('vendors')
+        if not vendors:
+            vendor_a = data.get('vendor_a')
+            vendor_b = data.get('vendor_b')
+            if vendor_a and vendor_b:
+                vendors = [vendor_a, vendor_b]
+        focus = data.get('focus_categories')
+
+        if not vendors or len(vendors) < 2:
+            return jsonify({'error': 'At least 2 vendors are required'}), 400
+
+        result = compare_vendors(vendors, focus)
+        session_id, session_dir = _make_session_dir()
+        dashboard_html = generate_comparison_dashboard(result)
+        excel_path = generate_comparison_report(result, session_dir)
+        excel_filename = os.path.basename(excel_path)
+
+        # Cache comparison result for agent context
+        _cache_cleanup()
+        _session_cache[session_id] = {
+            'comparison_result': result,
+            'timestamp': time.time(),
+        }
+
+        return jsonify({
+            'dashboard_html': dashboard_html,
+            'excel_url': f'/download/{session_id}/{excel_filename}',
+            'excel_filename': excel_filename,
+            'session_id': session_id,
+        })
+
+    except FileNotFoundError as e:
+        return jsonify({'error': str(e)}), 404
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'error': f'Unexpected error: {e}'}), 500
+
+
+@app.route('/refresh-vendor-docs', methods=['POST'])
+def refresh_vendor_docs_route():
+    """Manually trigger a vendor documentation refresh."""
+    try:
+        from vendor_knowledge.refresh import refresh_vendor_docs
+        result = refresh_vendor_docs()
+        return jsonify(result)
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/vendor-doc-status', methods=['GET'])
+def vendor_doc_status_route():
+    """Return vendor knowledge base status."""
+    try:
+        from vendor_knowledge.refresh import get_vendor_doc_status
+        return jsonify(get_vendor_doc_status())
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ── XML API Proxy Routes ─────────────────────────────────────────────
+
+@app.route('/api-proxy', methods=['POST'])
+def api_proxy():
+    """Proxy XML API requests to PAN-OS devices (avoids CORS)."""
+    try:
+        data = request.get_json()
+        host = data.get('host', '').strip()
+        api_key = data.get('api_key', '').strip()
+        api_url = data.get('api_url', '').strip()
+
+        if not host or not api_key or not api_url:
+            return jsonify({'error': 'host, api_key, and api_url are required'}), 400
+
+        url = f'https://{host}/api/?{api_url}&key={api_key}'
+        start = time.time()
+        resp = requests.get(url, verify=False, timeout=30)
+        elapsed = round((time.time() - start) * 1000)
+
+        return jsonify({
+            'status': resp.status_code,
+            'body': resp.text,
+            'elapsed_ms': elapsed,
+        })
+    except requests.exceptions.ConnectTimeout:
+        return jsonify({'error': 'Connection timed out — check hostname/IP'}), 504
+    except requests.exceptions.ConnectionError:
+        return jsonify({'error': 'Cannot connect — check hostname/IP and network'}), 502
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+@app.route('/api-proxy/test-connection', methods=['POST'])
+def api_proxy_test():
+    """Test connection to a PAN-OS device — returns hostname + version."""
+    try:
+        data = request.get_json()
+        host = data.get('host', '').strip()
+        api_key = data.get('api_key', '').strip()
+
+        if not host or not api_key:
+            return jsonify({'error': 'host and api_key are required'}), 400
+
+        cmd = '<show><system><info></info></system></show>'
+        url = f'https://{host}/api/?type=op&cmd={cmd}&key={api_key}'
+        start = time.time()
+        resp = requests.get(url, verify=False, timeout=15)
+        elapsed = round((time.time() - start) * 1000)
+
+        root = ET.fromstring(resp.text)
+        status = root.get('status', 'error')
+        if status != 'success':
+            msg = root.findtext('.//msg') or root.findtext('.//line') or 'Authentication failed'
+            return jsonify({'error': msg}), 401
+
+        result = root.find('.//result')
+        hostname = result.findtext('hostname', 'Unknown') if result is not None else 'Unknown'
+        model = result.findtext('model', '') if result is not None else ''
+        version = result.findtext('sw-version', '') if result is not None else ''
+        serial = result.findtext('serial', '') if result is not None else ''
+
+        return jsonify({
+            'status': 'success',
+            'hostname': hostname,
+            'model': model,
+            'version': version,
+            'serial': serial,
+            'elapsed_ms': elapsed,
+        })
+    except requests.exceptions.ConnectTimeout:
+        return jsonify({'error': 'Connection timed out — check hostname/IP'}), 504
+    except requests.exceptions.ConnectionError:
+        return jsonify({'error': 'Cannot connect — check hostname/IP and network'}), 502
+    except ET.ParseError:
+        return jsonify({'error': 'Invalid response from device'}), 502
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
+
+# ── AI Agent Routes ──────────────────────────────────────────────────
+
+_TOOL_CONTEXT_KEYS = {
+    'sizing': 'sizing_result',
+    'advisor': 'advisor_result',
+    'compare': 'comparison_result',
+    'report': None,  # uses configs_data + scorer
+}
+
+
+def _get_agent_context(tool: str, session_id: str) -> dict:
+    """Retrieve cached tool results for agent context."""
+    session = _session_cache.get(session_id, {})
+    if tool == 'report':
+        return {
+            'configs_data': session.get('configs_data', []),
+            'scorer': session.get('scorer', {}),
+        }
+    key = _TOOL_CONTEXT_KEYS.get(tool)
+    return session.get(key, {}) if key else {}
+
+
+@app.route('/agent/chat', methods=['POST'])
+def agent_chat():
+    """Send a message to the tool-specific AI agent."""
+    try:
+        data = request.get_json()
+        tool = data.get('tool', '')
+        session_id = data.get('session_id', '')
+        message = data.get('message', '')
+
+        if not tool or not session_id or not message:
+            return jsonify({'error': 'tool, session_id, and message are required'}), 400
+
+        from agents import get_agent
+        agent = get_agent(tool)
+        ctx = _get_agent_context(tool, session_id)
+        result = agent.chat(session_id, message, ctx)
+        return jsonify(result)
+
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'error': f'Agent error: {e}'}), 500
+
+
+@app.route('/agent/summary', methods=['POST'])
+def agent_summary():
+    """Get initial summary when chat opens."""
+    try:
+        data = request.get_json()
+        tool = data.get('tool', '')
+        session_id = data.get('session_id', '')
+
+        if not tool or not session_id:
+            return jsonify({'error': 'tool and session_id are required'}), 400
+
+        from agents import get_agent
+        agent = get_agent(tool)
+        ctx = _get_agent_context(tool, session_id)
+        result = agent.get_initial_summary(ctx)
+        return jsonify(result)
+
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'error': f'Agent error: {e}'}), 500
+
+
+@app.route('/agent/clear', methods=['POST'])
+def agent_clear():
+    """Clear conversation history for a session."""
+    try:
+        data = request.get_json()
+        tool = data.get('tool', '')
+        session_id = data.get('session_id', '')
+
+        if not tool or not session_id:
+            return jsonify({'error': 'tool and session_id are required'}), 400
+
+        from agents import get_agent
+        agent = get_agent(tool)
+        agent.clear_history(session_id)
+        return jsonify({'status': 'cleared'})
+
+    except ValueError as e:
+        return jsonify({'error': str(e)}), 400
+    except Exception as e:
+        return jsonify({'error': f'Agent error: {e}'}), 500
+
+
+@app.route('/agent/status', methods=['GET'])
+def agent_status():
+    """Check if LLM is available and which provider."""
+    from agents.llm_provider import is_llm_available, get_provider_name
+    return jsonify({
+        'llm_available': is_llm_available(),
+        'provider': get_provider_name(),
+    })
 
 
 if __name__ == '__main__':

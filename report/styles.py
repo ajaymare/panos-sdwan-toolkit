@@ -5,8 +5,8 @@ from openpyxl.styles import Font, PatternFill, Alignment, Border, Side, NamedSty
 BLUE = '0C1824'          # PANW Deep Navy
 LIGHT_BLUE = 'E8EEF4'
 ORANGE = 'FA582D'        # PANW Flame
-GREEN = '00CC6A'         # PANW Forest Green
-LIGHT_GREEN = 'D4EDDA'
+GREEN = '006DCC'         # PANW Blue (executive palette)
+LIGHT_GREEN = 'E8EEF4'  # Light navy tint
 RED = 'E5484D'
 LIGHT_RED = 'FDEAEA'
 GRAY = 'F5F6F7'

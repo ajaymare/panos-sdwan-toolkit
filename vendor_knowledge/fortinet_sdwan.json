@@ -1,0 +1,532 @@
+{
+  "vendor": "Fortinet",
+  "product": "FortiGate SD-WAN",
+  "version": "FortiOS 8.0",
+  "last_updated": "2026-09-08",
+  "architecture": "Single-box NGFW + SD-WAN integrated into FortiOS. All SD-WAN features run natively on FortiGate hardware with custom ASIC acceleration (NP7/CP9). Managed via FortiManager for centralized orchestration.",
+  "licensing": "SD-WAN included in base FortiGate license at no additional cost. Security features (IPS, AV, Web Filter, Sandbox) require FortiGuard subscription bundles (UTP or ELA).",
+  "categories": {
+    "SD-WAN Core": {
+      "features": [
+        {
+          "name": "SD-WAN Interface Profiles",
+          "supported": true,
+          "rating": 4,
+          "description": "SD-WAN zone and member configuration",
+          "detail": "SD-WAN zones group WAN interfaces (physical, VLAN, overlay tunnels) as members with cost, weight, and priority settings per member",
+          "differentiator": false
+        },
+        {
+          "name": "Path Quality Profiles",
+          "supported": true,
+          "rating": 5,
+          "description": "Performance SLA with health check probes",
+          "detail": "Performance SLA objects with multiple probe types (Ping, HTTP, DNS, TCP-Echo, UDP-Echo, TWAMP) measuring latency, jitter, loss, MOS, and bandwidth. Supports tiered SLA targets (Gold/Silver/Bronze)",
+          "differentiator": true
+        },
+        {
+          "name": "Traffic Distribution Profiles",
+          "supported": true,
+          "rating": 5,
+          "description": "Six load balancing algorithms",
+          "detail": "Source-IP, Source-Dest-IP, Weight, Volume, Sessions, and Spillover load balancing modes with bandwidth capacity planning per member",
+          "differentiator": true
+        },
+        {
+          "name": "SD-WAN Policies",
+          "supported": true,
+          "rating": 5,
+          "description": "Policy-based SD-WAN rules",
+          "detail": "SD-WAN rules match by application, ISDB entry, user, source/dest, DSCP, and internet service with configurable steering strategies per rule",
+          "differentiator": false
+        },
+        {
+          "name": "Link Management",
+          "supported": true,
+          "rating": 5,
+          "description": "Per-member link configuration",
+          "detail": "Per-member cost, weight, priority, volume ratio, gateway, and status configuration with spillover thresholds for metered links",
+          "differentiator": false
+        },
+        {
+          "name": "Custom Application Definitions",
+          "supported": true,
+          "rating": 4,
+          "description": "Custom application signatures and ISDB entries",
+          "detail": "Custom application signatures via DPI plus FortiGuard ISDB auto-updated entries for SaaS services. ISDB eliminates manual IP/FQDN management",
+          "differentiator": false
+        }
+      ]
+    },
+    "Traffic Steering": {
+      "features": [
+        {
+          "name": "Best Quality Steering",
+          "supported": true,
+          "rating": 5,
+          "description": "Select path with best SLA metric",
+          "detail": "Pick WAN link with best latency, jitter, packet loss, bandwidth, or MOS score. Supports per-metric selection strategy",
+          "differentiator": false
+        },
+        {
+          "name": "Lowest Cost Steering",
+          "supported": true,
+          "rating": 5,
+          "description": "Prefer cheapest link meeting SLA",
+          "detail": "Unique 'Lowest Cost SLA' strategy selects the cheapest interface that meets minimum SLA thresholds, ideal for cost-sensitive deployments",
+          "differentiator": true
+        },
+        {
+          "name": "Load Balancing",
+          "supported": true,
+          "rating": 5,
+          "description": "Multi-algorithm traffic distribution",
+          "detail": "Six distinct algorithms: Source-IP hash, Source-Dest-IP hash, Weighted, Volume-based, Session-based, and Spillover mode",
+          "differentiator": true
+        },
+        {
+          "name": "Application-Aware Routing",
+          "supported": true,
+          "rating": 4,
+          "description": "DPI-based application steering",
+          "detail": "Application control with DPI signatures plus FortiGuard Internet Service Database (ISDB) for pre-built SaaS/cloud service matching (O365, Salesforce, etc.)",
+          "differentiator": false
+        },
+        {
+          "name": "SLA-Based Path Selection",
+          "supported": true,
+          "rating": 5,
+          "description": "Automated failover on SLA violation",
+          "detail": "Continuous SLA monitoring triggers automatic failover with hold-down timers, link recovery detection, and passive health measurement using real traffic flows",
+          "differentiator": true
+        }
+      ]
+    },
+    "VPN & Overlay": {
+      "features": [
+        {
+          "name": "Hub-Spoke VPN Topology",
+          "supported": true,
+          "rating": 5,
+          "description": "Hub-spoke overlay architecture",
+          "detail": "FortiManager SD-WAN overlay templates automate hub-spoke IPSec tunnels with multi-hub redundancy via FGSP clustering",
+          "differentiator": false
+        },
+        {
+          "name": "Full-Mesh VPN Topology",
+          "supported": true,
+          "rating": 5,
+          "description": "Full-mesh IPSec overlay",
+          "detail": "Full-mesh and partial-mesh VPN topologies via FortiManager overlay templates or manual IPSec configuration",
+          "differentiator": false
+        },
+        {
+          "name": "Dynamic Mesh Shortcuts",
+          "supported": true,
+          "rating": 5,
+          "description": "ADVPN dynamic spoke-to-spoke tunnels",
+          "detail": "Auto Discovery VPN (ADVPN) with NHRP creates on-demand spoke-to-spoke IPSec shortcuts, eliminating hub hairpin for direct inter-branch traffic. Mature technology with years of production deployments",
+          "differentiator": true
+        },
+        {
+          "name": "IPSec Tunnel Monitoring",
+          "supported": true,
+          "rating": 4,
+          "description": "Tunnel health monitoring",
+          "detail": "DPD (Dead Peer Detection) for tunnel health monitoring with configurable keepalive intervals and failover",
+          "differentiator": false
+        },
+        {
+          "name": "Zero Touch Provisioning",
+          "supported": true,
+          "rating": 5,
+          "description": "Automated device onboarding",
+          "detail": "FortiDeploy and FortiZTP for automated provisioning via FortiCloud with automatic FortiManager registration and config push",
+          "differentiator": false
+        },
+        {
+          "name": "Overlay Orchestration",
+          "supported": true,
+          "rating": 5,
+          "description": "Centralized overlay management",
+          "detail": "FortiManager SD-WAN overlay template wizard generates complete hub-spoke/mesh configurations with IPSec, routing, and SD-WAN rules in one workflow",
+          "differentiator": false
+        }
+      ]
+    },
+    "Routing": {
+      "features": [
+        {
+          "name": "BGP Routing",
+          "supported": true,
+          "rating": 5,
+          "description": "Full BGP implementation",
+          "detail": "Complete BGP with conditional route advertisement based on SD-WAN SLA health, SD-WAN neighbor (BGP on loopback), and route health injection",
+          "differentiator": true
+        },
+        {
+          "name": "OSPF Routing",
+          "supported": true,
+          "rating": 5,
+          "description": "OSPF dynamic routing",
+          "detail": "Full OSPF support over SD-WAN overlays with area configuration, redistribution, and tag-based routing",
+          "differentiator": false
+        },
+        {
+          "name": "BFD (Bidirectional Forwarding Detection)",
+          "supported": true,
+          "rating": 4,
+          "description": "Fast failure detection",
+          "detail": "BFD support for BGP and OSPF peers for rapid convergence, though less commonly deployed than SLA-based failover",
+          "differentiator": false
+        },
+        {
+          "name": "Multi-VR / VRF Support",
+          "supported": true,
+          "rating": 4,
+          "description": "VRF via VDOM segmentation",
+          "detail": "Network segmentation via VDOMs (Virtual Domains) providing VRF-lite isolation. Each VDOM is a separate FortiGate instance with independent routing table",
+          "differentiator": false
+        },
+        {
+          "name": "IPv6 Support",
+          "supported": true,
+          "rating": 4,
+          "description": "Dual-stack IPv4/IPv6",
+          "detail": "IPv6 SD-WAN members, OSPFv3, BGP IPv6, and dual-stack interface support",
+          "differentiator": false
+        },
+        {
+          "name": "Multicast Routing",
+          "supported": true,
+          "rating": 4,
+          "description": "PIM/IGMP multicast",
+          "detail": "PIM sparse-mode and dense-mode with IGMP proxy and multicast policies",
+          "differentiator": false
+        },
+        {
+          "name": "Route Policies & Filtering",
+          "supported": true,
+          "rating": 5,
+          "description": "Route maps and tag-based routing",
+          "detail": "Route maps with tag-based routing, SD-WAN-aware static routes, FQDN-based health check targets with DNS re-resolution, and BGP community/AS-path filtering",
+          "differentiator": false
+        },
+        {
+          "name": "Advanced Routing (Logical Router)",
+          "supported": false,
+          "rating": 3,
+          "description": "VRF via VDOM model",
+          "detail": "No dedicated logical router abstraction. VRF-equivalent achieved through VDOMs which also separate security policies, adding operational overhead vs dedicated VRF",
+          "differentiator": false
+        }
+      ]
+    },
+    "Security Integration": {
+      "features": [
+        {
+          "name": "Next-Generation Firewall",
+          "supported": true,
+          "rating": 5,
+          "description": "Integrated NGFW in FortiOS",
+          "detail": "Full NGFW with application control, IPS, AV, web filter, and sandboxing on the same FortiGate. No service chaining needed — single-box architecture",
+          "differentiator": true
+        },
+        {
+          "name": "Intrusion Prevention (IPS/IDS)",
+          "supported": true,
+          "rating": 5,
+          "description": "FortiGuard IPS with ASIC acceleration",
+          "detail": "Inline IPS with NP7 ASIC hardware offload for wire-speed inspection. FortiGuard signature updates and virtual patching",
+          "differentiator": true
+        },
+        {
+          "name": "SSL/TLS Inspection",
+          "supported": true,
+          "rating": 5,
+          "description": "Hardware-accelerated SSL inspection",
+          "detail": "CP9 content processor offloads SSL/TLS decryption for high-performance deep inspection with minimal throughput impact",
+          "differentiator": true
+        },
+        {
+          "name": "URL Filtering",
+          "supported": true,
+          "rating": 4,
+          "description": "Web filtering with FortiGuard categories",
+          "detail": "URL filtering with 90+ FortiGuard categories, safe search enforcement, and web rating override",
+          "differentiator": false
+        },
+        {
+          "name": "Sandboxing (FortiSandbox)",
+          "supported": true,
+          "rating": 4,
+          "description": "Inline and cloud sandboxing",
+          "detail": "FortiSandbox (on-prem appliance or FortiCloud) for zero-day malware analysis. Inline blocking mode available with ASIC-accelerated pre-filtering",
+          "differentiator": false
+        },
+        {
+          "name": "Zero Trust Network Access",
+          "supported": true,
+          "rating": 5,
+          "description": "Built-in ZTNA access proxy",
+          "detail": "ZTNA access proxy built directly into FortiOS. No separate product needed — works on the same FortiGate running SD-WAN with EMS-based device posture",
+          "differentiator": true
+        }
+      ]
+    },
+    "Management & Orchestration": {
+      "features": [
+        {
+          "name": "Centralized Management",
+          "supported": true,
+          "rating": 5,
+          "description": "FortiManager centralized orchestration",
+          "detail": "FortiManager manages both security and SD-WAN from single console with SD-WAN overlay templates, ADOM multi-tenancy, and workflow approvals",
+          "differentiator": false
+        },
+        {
+          "name": "API & Automation",
+          "supported": true,
+          "rating": 4,
+          "description": "REST API and automation support",
+          "detail": "REST API on FortiGate and FortiManager, Ansible modules, Terraform provider (fortinetdev/fortios). Less mature Terraform ecosystem compared to some competitors",
+          "differentiator": false
+        },
+        {
+          "name": "Configuration Templates",
+          "supported": true,
+          "rating": 5,
+          "description": "SD-WAN overlay templates",
+          "detail": "FortiManager SD-WAN overlay template wizard generates complete topology configs (hub-spoke, full-mesh) including IPSec, BGP, SD-WAN rules in one workflow",
+          "differentiator": true
+        },
+        {
+          "name": "Zero Touch Provisioning",
+          "supported": true,
+          "rating": 5,
+          "description": "FortiDeploy and FortiZTP",
+          "detail": "FortiDeploy for serial-based cloud provisioning, FortiZTP for automated onboarding with FortiCloud registration and FortiManager config push",
+          "differentiator": false
+        },
+        {
+          "name": "Multi-Tenancy",
+          "supported": true,
+          "rating": 5,
+          "description": "ADOM-based multi-tenancy",
+          "detail": "FortiManager ADOMs (Administrative Domains) provide full multi-tenant management with per-tenant policies, objects, and admin RBAC",
+          "differentiator": false
+        }
+      ]
+    },
+    "Analytics & Monitoring": {
+      "features": [
+        {
+          "name": "Real-Time SLA Monitoring",
+          "supported": true,
+          "rating": 5,
+          "description": "Live SD-WAN monitoring dashboard",
+          "detail": "FortiGate built-in SD-WAN monitor shows real-time latency, jitter, loss, bandwidth, and MOS per member with SLA status visualization",
+          "differentiator": true
+        },
+        {
+          "name": "SaaS Application Monitoring",
+          "supported": true,
+          "rating": 4,
+          "description": "SaaS performance visibility via ISDB",
+          "detail": "FortiGuard ISDB provides pre-built SaaS definitions with automatic IP updates. Performance SLA probes monitor path quality to SaaS endpoints",
+          "differentiator": false
+        },
+        {
+          "name": "Device Telemetry",
+          "supported": true,
+          "rating": 4,
+          "description": "Logging and telemetry",
+          "detail": "Syslog, SNMP, FortiAnalyzer integration for centralized logging with SD-WAN specific log types and bandwidth reports",
+          "differentiator": false
+        },
+        {
+          "name": "Historical Analytics",
+          "supported": true,
+          "rating": 5,
+          "description": "FortiAnalyzer historical reporting",
+          "detail": "FortiAnalyzer provides rich historical SD-WAN analytics including bandwidth utilization, SLA history, application usage, and executive reports",
+          "differentiator": false
+        },
+        {
+          "name": "AIOps & Autonomous DEM",
+          "supported": true,
+          "rating": 3,
+          "description": "FortiAIOps and FortiMonitor",
+          "detail": "FortiAIOps for anomaly detection and FortiMonitor for DEM capabilities, though less integrated than some competitors' ADEM offerings. Separate products with additional licensing",
+          "differentiator": false
+        }
+      ]
+    },
+    "HA & Reliability": {
+      "features": [
+        {
+          "name": "Active-Passive HA",
+          "supported": true,
+          "rating": 5,
+          "description": "Active-passive HA clustering",
+          "detail": "Full HA with session sync, config sync, and sub-second failover. SD-WAN state synchronized between HA peers",
+          "differentiator": false
+        },
+        {
+          "name": "Active-Active HA",
+          "supported": true,
+          "rating": 5,
+          "description": "Active-active with FGSP",
+          "detail": "Active-active HA via FGSP (FortiGate Session Life Support Protocol) with session sync across hubs for seamless failover",
+          "differentiator": true
+        },
+        {
+          "name": "Sub-Second Failover",
+          "supported": true,
+          "rating": 5,
+          "description": "SLA-triggered fast failover",
+          "detail": "Performance SLA health checks with configurable check intervals as low as 500ms. Hold-down timers and link recovery detection prevent flapping",
+          "differentiator": false
+        },
+        {
+          "name": "Forward Error Correction (FEC)",
+          "supported": true,
+          "rating": 5,
+          "description": "Packet loss recovery",
+          "detail": "FEC with configurable redundancy ratio to recover from packet loss without retransmission. Supported per SD-WAN rule for selective application",
+          "differentiator": false
+        },
+        {
+          "name": "Packet Duplication",
+          "supported": true,
+          "rating": 5,
+          "description": "Duplicate critical traffic across links",
+          "detail": "Per-rule packet duplication across WAN links for mission-critical traffic with ASIC-accelerated processing",
+          "differentiator": false
+        }
+      ]
+    },
+    "Cloud Integration": {
+      "features": [
+        {
+          "name": "SASE Convergence",
+          "supported": true,
+          "rating": 4,
+          "description": "FortiSASE integration",
+          "detail": "FortiSASE provides cloud-delivered security with SD-WAN integration. Unified agent for ZTNA, SWG, CASB. Tighter integration in recent releases but separate product",
+          "differentiator": false
+        },
+        {
+          "name": "Cloud On-Ramp",
+          "supported": true,
+          "rating": 4,
+          "description": "Cloud connector and FortiGate VM",
+          "detail": "FortiGate VM in AWS/Azure/GCP as SD-WAN hub with cloud connector for automated VPC/VNET attachment",
+          "differentiator": false
+        },
+        {
+          "name": "SaaS Optimization",
+          "supported": true,
+          "rating": 5,
+          "description": "ISDB-based SaaS steering",
+          "detail": "FortiGuard ISDB auto-updated SaaS definitions enable local internet breakout with inline security. Pre-built Microsoft 365 optimization with one-click templates",
+          "differentiator": true
+        },
+        {
+          "name": "Multi-Cloud Support",
+          "supported": true,
+          "rating": 4,
+          "description": "Multi-cloud FortiGate VM",
+          "detail": "FortiGate VM available in AWS, Azure, GCP, OCI, and Alibaba Cloud with consistent FortiOS feature set",
+          "differentiator": false
+        }
+      ]
+    },
+    "Licensing & Deployment": {
+      "features": [
+        {
+          "name": "Licensing Model",
+          "supported": true,
+          "rating": 5,
+          "description": "SD-WAN included in base license",
+          "detail": "SD-WAN functionality included at no extra cost in base FortiGate license. Security features via FortiGuard bundles (UTP includes all security, ELA for enterprise). Significant TCO advantage",
+          "differentiator": true
+        },
+        {
+          "name": "Hardware Form Factors",
+          "supported": true,
+          "rating": 5,
+          "description": "Widest range of hardware platforms",
+          "detail": "Desktop (FortiGate 40F-90G), 1U (100F-600F), 2U (1000F-3700F), chassis (4400F-7000F). Industry's widest range from SOHO to hyperscale data center",
+          "differentiator": true
+        },
+        {
+          "name": "Virtual Deployment",
+          "supported": true,
+          "rating": 4,
+          "description": "FortiGate VM for virtual environments",
+          "detail": "FortiGate VM for ESXi, KVM, Hyper-V, AWS, Azure, GCP with consistent FortiOS. vSPU license tiers for performance scaling",
+          "differentiator": false
+        },
+        {
+          "name": "Total Cost of Ownership",
+          "supported": true,
+          "rating": 5,
+          "description": "Industry-leading TCO",
+          "detail": "SD-WAN at no extra cost, ASIC-accelerated performance reduces hardware needs, single OS across all form factors, and aggressive per-unit pricing drive strong TCO position",
+          "differentiator": true
+        }
+      ]
+    }
+  },
+  "strengths": [
+    "SD-WAN included in base FortiGate license at no additional cost",
+    "Custom ASIC acceleration (NP7/CP9) delivers wire-speed IPSec + deep inspection",
+    "FortiGuard ISDB provides auto-updated SaaS/cloud IP database — no manual IP management",
+    "ADVPN with NHRP enables dynamic spoke-to-spoke shortcuts without controller dependency",
+    "Native MOS (Mean Opinion Score) in health checks for voice quality monitoring",
+    "Built-in ZTNA access proxy in FortiOS — no separate product required",
+    "Single FortiOS across all form factors ensures consistent behavior from desktop to chassis",
+    "Six load balancing algorithms including unique Lowest Cost SLA and Spillover modes",
+    "FGSP (FortiGate Session Life Support Protocol) for active-active hub redundancy",
+    "Industry's widest hardware range from SOHO to hyperscale"
+  ],
+  "weaknesses": [
+    "VDOM-based VRF adds operational overhead compared to native VRF/logical router",
+    "FortiManager required for centralized SD-WAN orchestration (additional cost)",
+    "AIOps/DEM capabilities (FortiAIOps, FortiMonitor) are separate products requiring additional licenses",
+    "Terraform provider less mature than some competitors' IaC ecosystem",
+    "Security Fabric lock-in — best value realized with all-Fortinet stack",
+    "No native App-ID equivalent — relies on DPI signatures and ISDB entries",
+    "FortiSASE still maturing as integrated offering compared to established SASE players"
+  ],
+  "changelog": [
+    {
+      "version": "8.0",
+      "date": "2026-06",
+      "changes": [
+        "FortiAIOps with predictive SD-WAN link analytics",
+        "Enhanced ADVPN with hub-spoke auto-discovery improvements",
+        "ZTNA inline proxy mode for agentless access"
+      ]
+    },
+    {
+      "version": "7.6",
+      "date": "2025-12",
+      "changes": [
+        "SD-WAN Overlay-as-a-Service (OaaS) via FortiSASE",
+        "Dual-SIM LTE/5G failover with integrated FortiExtender",
+        "FortiManager 7.6 with SD-WAN orchestration templates"
+      ]
+    },
+    {
+      "version": "7.4",
+      "date": "2025-06",
+      "changes": [
+        "Unified SASE licensing with FortiSASE integration",
+        "BGP conditional advertisement for SD-WAN paths",
+        "Enhanced application steering with ISDB v6"
+      ]
+    }
+  ]
+}

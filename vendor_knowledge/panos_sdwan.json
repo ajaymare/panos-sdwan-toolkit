@@ -1,0 +1,530 @@
+{
+  "vendor": "Palo Alto Networks",
+  "product": "PAN-OS SD-WAN",
+  "version": "12.2",
+  "last_updated": "2026-09-08",
+  "architecture": "Integrated SD-WAN built natively into PAN-OS NGFW — no separate controller or overlay appliance. Managed centrally via Panorama (on-prem) or Strata Cloud Manager (cloud). SD-WAN functionality runs directly on PA-Series hardware and VM-Series firewalls as a native PAN-OS feature.",
+  "licensing": "Per-device SD-WAN license required on top of base NGFW license. Security subscriptions (Threat Prevention, WildFire, URL Filtering, DNS Security) licensed separately or via BPLA bundle.",
+  "categories": {
+    "SD-WAN Core": {
+      "features": [
+        {
+          "name": "SD-WAN Interface Profiles",
+          "supported": true,
+          "rating": 5,
+          "description": "Define WAN link characteristics and thresholds",
+          "detail": "Configurable per-interface with link type, bandwidth caps, jitter/latency/loss thresholds, bandwidth monitoring, probe idle time, failback hold time",
+          "differentiator": false
+        },
+        {
+          "name": "Path Quality Profiles",
+          "supported": true,
+          "rating": 5,
+          "description": "SaaS and custom path quality monitoring",
+          "detail": "Define path quality metrics and thresholds for SaaS applications and custom probes with tiered SLA targets",
+          "differentiator": false
+        },
+        {
+          "name": "Traffic Distribution Profiles",
+          "supported": true,
+          "rating": 5,
+          "description": "Traffic steering across multiple WAN links",
+          "detail": "Weighted and priority-based distribution with FEC and packet duplication options for link remediation",
+          "differentiator": false
+        },
+        {
+          "name": "SD-WAN Policies",
+          "supported": true,
+          "rating": 5,
+          "description": "Policy-based traffic steering rules",
+          "detail": "Pre/post rulebases matching App-ID applications to path quality and traffic distribution profiles with granular source/destination matching",
+          "differentiator": true
+        },
+        {
+          "name": "Link Management",
+          "supported": true,
+          "rating": 4,
+          "description": "Per-interface SD-WAN link settings",
+          "detail": "HA backup links, upstream NAT detection, link cost/priority configuration",
+          "differentiator": false
+        },
+        {
+          "name": "Custom Application Definitions",
+          "supported": true,
+          "rating": 5,
+          "description": "Define custom applications for SD-WAN policy matching",
+          "detail": "App-ID based custom app definitions with L7 signatures, enabling precise application-level traffic steering",
+          "differentiator": true
+        }
+      ]
+    },
+    "Traffic Steering": {
+      "features": [
+        {
+          "name": "Best Quality Steering",
+          "supported": true,
+          "rating": 4,
+          "description": "Select path with best SLA metrics",
+          "detail": "Path quality profiles define latency/jitter/loss thresholds; SD-WAN policy selects best-performing link",
+          "differentiator": false
+        },
+        {
+          "name": "Lowest Cost Steering",
+          "supported": true,
+          "rating": 4,
+          "description": "Prefer cheapest link meeting SLA",
+          "detail": "Traffic distribution profile with priority-based link preference respecting cost constraints",
+          "differentiator": false
+        },
+        {
+          "name": "Load Balancing",
+          "supported": true,
+          "rating": 4,
+          "description": "Distribute traffic across multiple links",
+          "detail": "Weighted traffic distribution across links with configurable ratios",
+          "differentiator": false
+        },
+        {
+          "name": "Application-Aware Routing",
+          "supported": true,
+          "rating": 5,
+          "description": "L7 App-ID based traffic steering",
+          "detail": "Native App-ID engine identifies 3000+ applications at L7 for precise policy matching without relying on external databases",
+          "differentiator": true
+        },
+        {
+          "name": "SLA-Based Path Selection",
+          "supported": true,
+          "rating": 5,
+          "description": "Automated path failover on SLA violation",
+          "detail": "Continuous path quality monitoring triggers automatic failover when latency/jitter/loss exceed defined thresholds",
+          "differentiator": false
+        }
+      ]
+    },
+    "VPN & Overlay": {
+      "features": [
+        {
+          "name": "Hub-Spoke VPN Topology",
+          "supported": true,
+          "rating": 5,
+          "description": "Centralized hub-spoke VPN architecture",
+          "detail": "Controller-orchestrated VPN clusters with automatic tunnel provisioning via Panorama/SCM SD-WAN plugin",
+          "differentiator": true
+        },
+        {
+          "name": "Full-Mesh VPN Topology",
+          "supported": true,
+          "rating": 5,
+          "description": "Direct site-to-site mesh VPN",
+          "detail": "Automated full-mesh or partial-mesh VPN cluster creation via SD-WAN plugin with controller-managed tunnel lifecycle",
+          "differentiator": false
+        },
+        {
+          "name": "Dynamic Mesh Shortcuts",
+          "supported": false,
+          "rating": 2,
+          "description": "On-demand spoke-to-spoke direct tunnels",
+          "detail": "No native ADVPN/NHRP equivalent. Dynamic spoke-to-spoke requires controller-provisioned full-mesh or traffic hairpin through hub",
+          "differentiator": false
+        },
+        {
+          "name": "IPSec Tunnel Monitoring",
+          "supported": true,
+          "rating": 5,
+          "description": "Monitor tunnel health and trigger failover",
+          "detail": "Built-in tunnel monitor with configurable thresholds and automatic failover to backup tunnels",
+          "differentiator": false
+        },
+        {
+          "name": "Zero Touch Provisioning",
+          "supported": true,
+          "rating": 5,
+          "description": "Automated branch deployment",
+          "detail": "ZTP via Panorama or SCM with automatic config push, certificate enrollment, and SD-WAN cluster join",
+          "differentiator": false
+        },
+        {
+          "name": "Overlay Orchestration",
+          "supported": true,
+          "rating": 5,
+          "description": "Centralized VPN overlay management",
+          "detail": "SD-WAN plugin on Panorama/SCM manages full overlay lifecycle: tunnel creation, IPSec parameters, routing injection, and hub capacity",
+          "differentiator": true
+        }
+      ]
+    },
+    "Routing": {
+      "features": [
+        {
+          "name": "BGP Routing",
+          "supported": true,
+          "rating": 5,
+          "description": "Full BGP implementation",
+          "detail": "Complete BGP with timer profiles, dampening, AS-path control, private AS stripping, MD5 authentication, routing profiles, and redistribution",
+          "differentiator": false
+        },
+        {
+          "name": "OSPF Routing",
+          "supported": true,
+          "rating": 5,
+          "description": "OSPF dynamic routing",
+          "detail": "Full OSPFv2 and OSPFv3 support under virtual routers with area configuration, stub/NSSA, and redistribution",
+          "differentiator": false
+        },
+        {
+          "name": "BFD (Bidirectional Forwarding Detection)",
+          "supported": true,
+          "rating": 5,
+          "description": "Sub-second failure detection",
+          "detail": "BFD for BGP and OSPF peers enabling sub-second failover detection with configurable intervals",
+          "differentiator": false
+        },
+        {
+          "name": "Multi-VR / VRF Support",
+          "supported": true,
+          "rating": 5,
+          "description": "Multiple virtual routers and VRF",
+          "detail": "Multiple virtual routers per device plus logical router with VRF support (PAN-OS 11.x+) for network segmentation",
+          "differentiator": true
+        },
+        {
+          "name": "IPv6 Support",
+          "supported": true,
+          "rating": 4,
+          "description": "Dual-stack IPv4/IPv6 routing",
+          "detail": "IPv6 addressing, OSPFv3, BGP IPv6 address families, and dual-stack interface support",
+          "differentiator": false
+        },
+        {
+          "name": "Multicast Routing",
+          "supported": true,
+          "rating": 4,
+          "description": "PIM/IGMP multicast support",
+          "detail": "PIM sparse-mode and IGMP for multicast routing across virtual routers",
+          "differentiator": false
+        },
+        {
+          "name": "Route Policies & Filtering",
+          "supported": true,
+          "rating": 5,
+          "description": "BGP route maps and redistribution profiles",
+          "detail": "BGP routing profiles for import/export filtering, route redistribution between protocols, and AS-path manipulation",
+          "differentiator": false
+        },
+        {
+          "name": "Advanced Routing (Logical Router)",
+          "supported": true,
+          "rating": 5,
+          "description": "Next-gen routing with VRF on logical routers",
+          "detail": "PAN-OS 11.x logical router architecture with per-VRF routing tables, inter-VRF routing, and enhanced scale",
+          "differentiator": true
+        }
+      ]
+    },
+    "Security Integration": {
+      "features": [
+        {
+          "name": "Next-Generation Firewall",
+          "supported": true,
+          "rating": 5,
+          "description": "Integrated NGFW with App-ID and User-ID",
+          "detail": "Industry-leading NGFW with App-ID (3000+ apps), User-ID, Content-ID, and policy-based enforcement on the same device running SD-WAN",
+          "differentiator": true
+        },
+        {
+          "name": "Intrusion Prevention (IPS/IDS)",
+          "supported": true,
+          "rating": 5,
+          "description": "Threat Prevention with real-time signatures",
+          "detail": "Inline IPS with vulnerability and exploit protection, C2 detection, and real-time signature updates via Threat Prevention subscription",
+          "differentiator": false
+        },
+        {
+          "name": "SSL/TLS Inspection",
+          "supported": true,
+          "rating": 5,
+          "description": "SSL decryption for encrypted traffic inspection",
+          "detail": "Hardware-accelerated SSL/TLS decryption with certificate management, policy-based bypass, and full visibility into encrypted traffic",
+          "differentiator": false
+        },
+        {
+          "name": "URL Filtering",
+          "supported": true,
+          "rating": 5,
+          "description": "Web content filtering with category-based policies",
+          "detail": "Advanced URL Filtering with ML-based real-time categorization, inline phishing prevention, and custom URL categories",
+          "differentiator": false
+        },
+        {
+          "name": "Sandboxing (WildFire)",
+          "supported": true,
+          "rating": 5,
+          "description": "Cloud-based malware analysis",
+          "detail": "WildFire cloud sandbox with multi-technique analysis (static, dynamic, ML, bare metal) and 5-minute global signature delivery",
+          "differentiator": true
+        },
+        {
+          "name": "Zero Trust Network Access",
+          "supported": true,
+          "rating": 4,
+          "description": "ZTNA capabilities",
+          "detail": "Prisma Access ZTNA 2.0 with continuous trust verification, available alongside PAN-OS SD-WAN but requires separate Prisma Access license",
+          "differentiator": false
+        }
+      ]
+    },
+    "Management & Orchestration": {
+      "features": [
+        {
+          "name": "Centralized Management",
+          "supported": true,
+          "rating": 5,
+          "description": "Panorama and Strata Cloud Manager",
+          "detail": "Dual management options: Panorama (on-prem appliance) and SCM (cloud-native). Both manage NGFW + SD-WAN from single pane with device groups, templates, and role-based access",
+          "differentiator": true
+        },
+        {
+          "name": "API & Automation",
+          "supported": true,
+          "rating": 5,
+          "description": "REST API, Ansible, Terraform support",
+          "detail": "Comprehensive REST/XML API, official Terraform provider (paloaltonetworks/scm), Ansible collection, Python SDK (pan-os-python)",
+          "differentiator": true
+        },
+        {
+          "name": "Configuration Templates",
+          "supported": true,
+          "rating": 5,
+          "description": "Template stacks and device groups",
+          "detail": "Panorama template stacks with variable substitution and hierarchical device group model for scalable multi-site management",
+          "differentiator": false
+        },
+        {
+          "name": "Zero Touch Provisioning",
+          "supported": true,
+          "rating": 5,
+          "description": "Automated device onboarding",
+          "detail": "ZTP via Panorama or SCM with bootstrap config, certificate auto-enrollment, and automatic SD-WAN cluster membership",
+          "differentiator": false
+        },
+        {
+          "name": "Multi-Tenancy",
+          "supported": true,
+          "rating": 4,
+          "description": "Multi-tenant management capabilities",
+          "detail": "Access domains in Panorama, RBAC, and device group hierarchy enable MSSP and multi-tenant deployments",
+          "differentiator": false
+        }
+      ]
+    },
+    "Analytics & Monitoring": {
+      "features": [
+        {
+          "name": "Real-Time SLA Monitoring",
+          "supported": true,
+          "rating": 4,
+          "description": "Live path quality dashboards",
+          "detail": "Real-time latency, jitter, and packet loss monitoring on SD-WAN interfaces with threshold alerting",
+          "differentiator": false
+        },
+        {
+          "name": "SaaS Application Monitoring",
+          "supported": true,
+          "rating": 4,
+          "description": "SaaS performance visibility",
+          "detail": "Path quality profiles for SaaS apps with probe-based monitoring and application experience scoring",
+          "differentiator": false
+        },
+        {
+          "name": "Device Telemetry",
+          "supported": true,
+          "rating": 4,
+          "description": "Streaming telemetry and logging",
+          "detail": "Syslog, SNMP, log forwarding profiles, and Cortex Data Lake integration for advanced analytics",
+          "differentiator": false
+        },
+        {
+          "name": "Historical Analytics",
+          "supported": true,
+          "rating": 4,
+          "description": "Historical trend analysis",
+          "detail": "Panorama ACC (Application Command Center) and Cortex Data Lake provide historical traffic and performance analytics",
+          "differentiator": false
+        },
+        {
+          "name": "AIOps & Autonomous DEM",
+          "supported": true,
+          "rating": 5,
+          "description": "AI-driven operations and digital experience monitoring",
+          "detail": "ADEM (Autonomous Digital Experience Management) provides end-to-end path visibility, autonomous troubleshooting, and AI-driven insights via Strata Cloud Manager",
+          "differentiator": true
+        }
+      ]
+    },
+    "HA & Reliability": {
+      "features": [
+        {
+          "name": "Active-Passive HA",
+          "supported": true,
+          "rating": 5,
+          "description": "Active-passive high availability clustering",
+          "detail": "Full HA with session sync, config sync, and automatic failover with sub-second detection",
+          "differentiator": false
+        },
+        {
+          "name": "Active-Active HA",
+          "supported": true,
+          "rating": 4,
+          "description": "Active-active high availability",
+          "detail": "Active-active HA with asymmetric routing support and session owner/backup model",
+          "differentiator": false
+        },
+        {
+          "name": "Sub-Second Failover",
+          "supported": true,
+          "rating": 5,
+          "description": "BFD-driven fast convergence",
+          "detail": "BFD with 300ms+ intervals enabling sub-second link failure detection and routing convergence",
+          "differentiator": false
+        },
+        {
+          "name": "Forward Error Correction (FEC)",
+          "supported": true,
+          "rating": 4,
+          "description": "Packet loss recovery without retransmission",
+          "detail": "FEC adds redundancy packets to recover from link packet loss, configurable via traffic distribution profiles",
+          "differentiator": false
+        },
+        {
+          "name": "Packet Duplication",
+          "supported": true,
+          "rating": 4,
+          "description": "Duplicate critical traffic across links",
+          "detail": "Send packet copies over multiple WAN links for mission-critical traffic, ensuring delivery even on lossy links",
+          "differentiator": false
+        }
+      ]
+    },
+    "Cloud Integration": {
+      "features": [
+        {
+          "name": "SASE Convergence",
+          "supported": true,
+          "rating": 5,
+          "description": "Prisma SASE integration",
+          "detail": "Prisma Access as SD-WAN hub with full SASE stack (ZTNA, CASB, DLP, SWG). PAN-OS SD-WAN branches can use Prisma Access as hub for cloud-delivered security",
+          "differentiator": true
+        },
+        {
+          "name": "Cloud On-Ramp",
+          "supported": true,
+          "rating": 4,
+          "description": "Direct cloud connectivity",
+          "detail": "VM-Series in AWS/Azure/GCP as SD-WAN hubs with cloud-native integration and auto-scaling",
+          "differentiator": false
+        },
+        {
+          "name": "SaaS Optimization",
+          "supported": true,
+          "rating": 4,
+          "description": "Optimized SaaS application access",
+          "detail": "Local internet breakout with inline security, SaaS path quality monitoring, and application-specific steering",
+          "differentiator": false
+        },
+        {
+          "name": "Multi-Cloud Support",
+          "supported": true,
+          "rating": 5,
+          "description": "Cross-cloud SD-WAN connectivity",
+          "detail": "VM-Series available across all major clouds (AWS, Azure, GCP, OCI) with consistent PAN-OS feature set and Terraform automation",
+          "differentiator": true
+        }
+      ]
+    },
+    "Licensing & Deployment": {
+      "features": [
+        {
+          "name": "Licensing Model",
+          "supported": true,
+          "rating": 3,
+          "description": "Per-device licensing structure",
+          "detail": "SD-WAN license required per device on top of base NGFW. Security subscriptions additional. BPLA bundle available for cost optimization with 3+ subscriptions",
+          "differentiator": false
+        },
+        {
+          "name": "Hardware Form Factors",
+          "supported": true,
+          "rating": 5,
+          "description": "Range of hardware platforms",
+          "detail": "Desktop (PA-400), 1U (PA-800/1400/3400/5400), chassis (PA-7000). 21 hardware models from micro-branch to data center",
+          "differentiator": false
+        },
+        {
+          "name": "Virtual Deployment",
+          "supported": true,
+          "rating": 5,
+          "description": "VM-Series for cloud and virtualized environments",
+          "detail": "VM-50 through VM-1000-HV for ESXi, KVM, Hyper-V, AWS, Azure, GCP with identical PAN-OS feature set",
+          "differentiator": false
+        },
+        {
+          "name": "Total Cost of Ownership",
+          "supported": true,
+          "rating": 3,
+          "description": "Overall TCO considerations",
+          "detail": "Higher upfront cost offset by single-vendor security+networking stack, reduced operational complexity, and Panorama/SCM automation. Multiple SKUs can increase procurement complexity",
+          "differentiator": false
+        }
+      ]
+    }
+  },
+  "strengths": [
+    "Industry-leading App-ID with 3000+ application signatures for precise L7 traffic steering",
+    "Unified NGFW + SD-WAN on single platform eliminates security service chaining",
+    "Panorama and Strata Cloud Manager provide dual management options (on-prem or cloud)",
+    "Comprehensive automation ecosystem: Terraform provider, Ansible collection, REST API, Python SDK",
+    "WildFire cloud sandbox with 5-minute global signature delivery",
+    "Prisma Access SASE integration enables cloud-delivered security hub",
+    "Advanced routing with logical router and VRF support (PAN-OS 11.x+)",
+    "ADEM (Autonomous DEM) for end-to-end digital experience monitoring",
+    "Consistent PAN-OS feature set across hardware (PA-Series) and virtual (VM-Series)"
+  ],
+  "weaknesses": [
+    "No native ADVPN/NHRP equivalent for dynamic spoke-to-spoke shortcuts",
+    "SD-WAN license is an additional cost on top of base NGFW license",
+    "Multiple subscription SKUs can increase procurement and licensing complexity",
+    "SD-WAN plugin dependency on Panorama for VPN cluster orchestration",
+    "ZTNA requires separate Prisma Access license, not built into PAN-OS",
+    "No native MOS (Mean Opinion Score) in health checks"
+  ],
+  "changelog": [
+    {
+      "version": "12.2",
+      "date": "2026-06",
+      "changes": [
+        "AIOps SD-WAN recommendations in Strata Cloud Manager",
+        "Enhanced ZTP with automatic SD-WAN interface profiling",
+        "Improved BGP route reflector support for large hub topologies"
+      ]
+    },
+    {
+      "version": "12.1",
+      "date": "2025-11",
+      "changes": [
+        "Sub-second failover for SD-WAN path switching",
+        "BPLA bundle licensing simplification",
+        "Multi-VR support for SD-WAN interface profiles"
+      ]
+    },
+    {
+      "version": "12.0",
+      "date": "2025-05",
+      "changes": [
+        "Application-aware traffic distribution profiles",
+        "FEC (Forward Error Correction) for real-time traffic",
+        "Packet duplication for mission-critical applications"
+      ]
+    }
+  ]
+}

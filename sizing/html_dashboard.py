@@ -39,6 +39,30 @@ def _get_throughput_key(security_features):
     return 'ipsec_vpn_throughput'
 
 
+def _render_unsupported_card(role, result, role_color, role_icon):
+    """Card shown when no available device meets the requirements."""
+    shortfalls = ''.join(f'<li>{escape(sf)}</li>' for sf in result.get('shortfalls', []))
+    return f'''
+    <div class="sizing-card">
+        <div class="sizing-card-header" style="background: {role_color};">
+            <span class="sizing-role-icon">{role_icon}</span>
+            <div class="sizing-card-title">
+                <h3>{role} Recommendation</h3>
+                <div class="sizing-model-name">No device available</div>
+            </div>
+        </div>
+        <div class="sizing-card-body">
+            <div class="sizing-warning" style="background:#fdecea;border:1px solid #d9534f;color:#a94442;padding:12px;border-radius:4px;">
+                <strong>No available device supports these requirements.</strong>
+                <ul>{shortfalls}</ul>
+                Closest available model for reference: {escape(result["model"])}.
+                Reduce the requirement (fewer ISP links or branches per hub) or split the deployment.
+            </div>
+        </div>
+    </div>
+    '''
+
+
 def _render_model_card(role, result, security_features):
     """Render a single recommendation card (Hub or Branch)."""
     model = result['model']
@@ -56,6 +80,9 @@ def _render_model_card(role, result, security_features):
         role_icon = '&#9729;'  # cloud icon
     else:
         role_icon = '&#127981;' if is_hub else '&#127970;'
+
+    if not result.get('supported', True):
+        return _render_unsupported_card(role, result, role_color, role_icon)
 
     platform_badge = ''
     if platform == 'virtual':
@@ -108,7 +135,8 @@ def _render_model_card(role, result, security_features):
         ('IPSec VPN Throughput', 'ipsec_vpn_throughput', inputs['bandwidth_mbps'], 'Mbps'),
         ('Max Concurrent Sessions', 'max_sessions', inputs['sessions'], ''),
         ('New Sessions/Second', 'new_sessions_per_sec', 0, '/sec'),
-        ('Max IPSec Tunnels', 'max_ipsec_tunnels', inputs['tunnels'], ''),
+        ('Max SD-WAN IPSec Tunnels', 'max_sdwan_tunnels', inputs['tunnels'], ''),
+        ('Max IPSec Tunnels (Site-to-Site)', 'max_ipsec_tunnels', 0, ''),
         ('Max Security Rules', 'max_security_rules', 0, ''),
     ]
 
@@ -149,7 +177,7 @@ def _render_model_card(role, result, security_features):
 
     sdwan_items = [
         ('SD-WAN Policy Rules', specs.get('sdwan_rules', 'N/A')),
-        ('SD-WAN Virtual Interfaces', specs.get('sdwan_virtual_interfaces', 'N/A')),
+        ('Max SD-WAN Virtual Interfaces', specs.get('sdwan_virtual_interfaces', 'N/A')),
         ('Max Security Zones', specs.get('max_zones', 'N/A')),
         ('Max Virtual Routers', specs.get('max_virtual_routers', 'N/A')),
     ]
@@ -227,7 +255,7 @@ def _render_model_card(role, result, security_features):
                 <div class="sizing-alt-specs">
                     Throughput: {_fmt(alt_specs.get("firewall_throughput", 0))} Mbps |
                     Sessions: {_fmt(alt_specs.get("max_sessions", 0))} |
-                    Tunnels: {_fmt(alt_specs.get("max_ipsec_tunnels", 0))}
+                    SD-WAN Tunnels: {_fmt(alt_specs.get("max_sdwan_tunnels", 0))}
                 </div>
             </div>
         '''
@@ -249,7 +277,7 @@ def _render_tunnel_breakdown(tunnel_calc, summary):
 
     html = f'''
     <div class="sizing-tunnel-calc">
-        <h3>IPSec Tunnel Calculation &mdash; {escape(topology_label)}</h3>
+        <h3>SD-WAN IPSec Tunnel Calculation &mdash; {escape(topology_label)}</h3>
         <div class="sizing-tunnel-info">
             <span class="sizing-tunnel-rule">
                 <strong>Private ISP</strong> (MPLS/P2P): 1-to-1 tunnels &mdash; each private link builds one tunnel per matching hub link
@@ -490,7 +518,8 @@ def _render_comparison_tool(result, security_features):
         ['ipsec_vpn_throughput', 'IPSec VPN', 'Mbps'],
         ['max_sessions', 'Max Sessions', ''],
         ['new_sessions_per_sec', 'New Sessions/Sec', ''],
-        ['max_ipsec_tunnels', 'Max IPSec Tunnels', ''],
+        ['max_sdwan_tunnels', 'Max SD-WAN IPSec Tunnels', ''],
+        ['max_ipsec_tunnels', 'Max IPSec Tunnels (Site-to-Site)', ''],
         ['max_security_rules', 'Max Security Rules', ''],
         ['sdwan_rules', 'SD-WAN Rules', ''],
         ['sdwan_virtual_interfaces', 'SD-WAN Virtual IFs', ''],
@@ -658,6 +687,14 @@ def generate_sizing_dashboard(result):
         </div>
     </div>
     '''
+
+    # --- Unsupported-requirement warnings ---
+    for warning in result.get('warnings', []):
+        html += (
+            '<div class="sizing-warning" style="background:#fdecea;border:1px solid #d9534f;'
+            'color:#a94442;padding:12px;border-radius:4px;margin:12px 0;">'
+            f'<strong>&#9888; {escape(warning)}</strong></div>'
+        )
 
     # --- Security Features Summary ---
     html += _render_security_features(security_features)

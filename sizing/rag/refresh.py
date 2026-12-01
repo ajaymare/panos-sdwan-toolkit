@@ -1,5 +1,6 @@
 """Auto-refresh logic for datasheet ingestion."""
 
+import hashlib
 import json
 import logging
 import os
@@ -33,6 +34,41 @@ def _save_metadata(meta):
         logger.warning("Failed to save metadata: %s", e)
 
 
+def _current_hashes():
+    """Hash the downloaded copy of each known source, keyed by URL."""
+    from sizing.rag.sources import DATASHEET_URLS, PDF_DIR, _safe_filename
+
+    hashes = {}
+    for url in DATASHEET_URLS.values():
+        base = os.path.join(PDF_DIR, _safe_filename(url))
+        for path in (base, base.replace('.pdf', '.html')):
+            if os.path.exists(path):
+                with open(path, 'rb') as f:
+                    hashes[url] = hashlib.sha256(f.read()).hexdigest()
+                break
+    return hashes
+
+
+def sources_changed():
+    """Re-download every known source into a scratch dir and compare hashes
+    with the last ingested copy. Returns the list of changed URLs."""
+    import tempfile
+    from sizing.rag.sources import DATASHEET_URLS, fetch_url
+
+    old = _load_metadata().get('source_hashes', {})
+    changed = []
+    with tempfile.TemporaryDirectory() as tmp:
+        for url in DATASHEET_URLS.values():
+            path = fetch_url(url, tmp)
+            if not path:
+                continue
+            with open(path, 'rb') as f:
+                digest = hashlib.sha256(f.read()).hexdigest()
+            if old.get(url) != digest:
+                changed.append(url)
+    return changed
+
+
 def refresh_datasheets():
     """Re-fetch all known datasheets and re-ingest changed ones.
     Returns summary dict."""
@@ -46,6 +82,7 @@ def refresh_datasheets():
     total_chunks = ingest_all()
 
     meta = _load_metadata()
+    meta['source_hashes'] = _current_hashes()
     meta['last_refresh'] = datetime.utcnow().isoformat()
     meta['last_refresh_chunks'] = total_chunks
     meta['refresh_count'] = meta.get('refresh_count', 0) + 1
@@ -60,9 +97,16 @@ def refresh_datasheets():
 
 
 def auto_refresh_if_stale(max_age_days=7):
-    """Refresh datasheets only if the last refresh was more than max_age_days ago.
+    """Refresh datasheets when a source has been republished (content hash
+    changed) or the last refresh was more than max_age_days ago.
     Returns True if a refresh was triggered."""
     meta = _load_metadata()
+    if meta.get('source_hashes'):
+        changed = sources_changed()
+        if changed:
+            logger.info("Sources changed upstream, triggering refresh: %s", changed)
+            refresh_datasheets()
+            return True
     last_refresh = meta.get('last_refresh')
 
     if last_refresh:
