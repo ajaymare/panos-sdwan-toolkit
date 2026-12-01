@@ -2549,6 +2549,12 @@ function selectMode(mode) {
     var apirefEl = document.getElementById('apiref-section');
     if (apirefEl) apirefEl.style.display = 'none';
 
+    if (mode === 'arch') {
+        document.getElementById('arch-form-section').style.display = '';
+        initArchForm();
+        return;
+    }
+
     if (mode === 'sizing') {
         document.getElementById('sizing-form-section').style.display = '';
         initSizingDropdowns();
